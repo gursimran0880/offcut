@@ -68,10 +68,17 @@ export function useShortcuts() {
       if (target.closest('textarea, select, dialog, input:not([type=checkbox])')) return;
       // Someone moving by keyboard expects Space to press the focused button.
       if (event.key === ' ' && target.matches('button:focus-visible, input')) return;
-      if (target.matches('[role=tab], [role=radio]') && event.key.startsWith('Arrow')) return;
       if (handle(event)) event.preventDefault();
     };
+    // After a mouse click, a button would keep the focus and swallow Space. Keyboard clicks have no detail.
+    const onClick = (event: MouseEvent) => {
+      if (event.detail > 0) (event.target as Element).closest<HTMLElement>('button')?.blur();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('click', onClick);
+    };
   }, []);
 }

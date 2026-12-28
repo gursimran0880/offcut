@@ -43,6 +43,15 @@ test('the sample is loaded on a first visit', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('adding a video replaces the untouched sample, but not an edited one', async ({ page }) => {
+  await open(page);
+  const input = page.locator('input[type=file]').first();
+  await input.setInputFiles(mediaPath('a30.mp4'));
+  await expect(clips(page)).toHaveCount(1);
+  await input.setInputFiles(mediaPath('b2997.mp4'));
+  await expect(clips(page)).toHaveCount(2);
+});
+
 test('split, delete, undo, redo and reorder', async ({ page }) => {
   const errors = await openWith(page, 'a30.mp4');
   await page.locator('.ruler').click({ position: { x: 400, y: 10 } });
@@ -108,6 +117,8 @@ test('a refresh loses nothing', async ({ page }) => {
 
 test('playing moves the playhead and pausing keeps it', async ({ page }) => {
   const errors = await open(page);
+  // Shortcuts must keep working after a button was clicked.
+  await page.getByRole('tab', { name: 'Captions' }).click();
   await page.keyboard.press('Space');
   await expect.poll(() => playhead(page)).toBeGreaterThan(30);
   await page.keyboard.press('Space');

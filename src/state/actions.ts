@@ -8,7 +8,7 @@ import { Player } from '../engine/player.ts';
 import type { AnalyseReply, AnalyseRequest } from '../workers/analyse.worker.ts';
 import type { CaptionReply, CaptionRequest } from '../workers/caption.worker.ts';
 import { freeSpace, loadMedia, loadProject, saveMedia, saveProject, sweepMedia } from './storage.ts';
-import { getLength, getProject, notify, useEditor } from './store.ts';
+import { emptyProject, getLength, getProject, notify, useEditor } from './store.ts';
 
 const newId = () => crypto.randomUUID();
 const { setState: set, getState: get } = useEditor;
@@ -64,7 +64,11 @@ function persist(project: Project) {
 
 /** Edits with the same tag in a row become one undo step. */
 function edit(change: (project: Project) => Project, tag?: string) {
-  apply(commit(get().history, change(getProject()), tag));
+  const before = getProject();
+  const { sample, ...after } = change(before);
+  // Compared field by field, because removing the sample mark makes a new object.
+  const changed = (Object.keys(after) as (keyof typeof after)[]).some((key) => after[key] !== before[key]);
+  if (changed) apply(commit(get().history, after, tag));
 }
 
 const editClips = (change: (clips: Clip[]) => Clip[], tag?: string) =>
@@ -267,6 +271,10 @@ export async function importFiles(list: Iterable<File>) {
         set({ question: null });
         if (!add) continue;
       }
+      if (getProject().sample) {
+        open(emptyProject());
+        notify('Started a new project with your video. The sample is still under Media.');
+      }
       const asset: MediaAsset = { id: newId(), name: file.name, ...details };
       useFile(asset, file);
       const clip: Clip = { id: newId(), assetId: asset.id, in: 0, out: asset.frames };
@@ -303,6 +311,7 @@ export async function openSample() {
   const ids = new Map(Object.keys(sample.assets).map((id) => [id, newId()]));
   const project: Project = {
     ...sample,
+    sample: true,
     assets: Object.fromEntries(Object.values(sample.assets).map((a) => [ids.get(a.id)!, { ...a, id: ids.get(a.id)! }])),
     clips: sample.clips.map((clip) => ({ ...clip, assetId: ids.get(clip.assetId)! })),
     cues: sample.cues.map((cue) => ({ ...cue, assetId: ids.get(cue.assetId)! })),
@@ -320,7 +329,7 @@ export async function openSample() {
 }
 
 export function newProject() {
-  open({ ...getProject(), name: 'Untitled', assets: {}, clips: [], cues: [] });
+  open(emptyProject());
 }
 
 export async function start() {

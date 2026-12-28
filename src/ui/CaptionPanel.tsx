@@ -60,7 +60,7 @@ function Generate({ hasCues, disabled }: { hasCues: boolean; disabled: boolean }
         <p className="hint">
           {hasCues
             ? 'This replaces the captions on your timeline. You can undo it.'
-            : 'English speech only. The first time, this downloads a 41 MB speech model, which then stays on your device.'}
+            : 'English speech only. The first time, this downloads about 60 MB: a speech model and the code to run it. Both then stay on your device.'}
         </p>
       </div>
     );

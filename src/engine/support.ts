@@ -1,3 +1,5 @@
+import { canEncodeVideo } from 'mediabunny';
+
 export interface Support {
   ok: boolean;
   missing: string[];
@@ -17,8 +19,11 @@ export async function checkSupport(): Promise<Support> {
   if (typeof Promise.withResolvers !== 'function' || !('toSpliced' in Array.prototype)) missing.push('recent JavaScript features');
   if (!('VideoEncoder' in window)) missing.push('creating video files (WebCodecs)');
   else {
-    const h264 = await VideoEncoder.isConfigSupported({ codec: 'avc1.64001f', width: 1280, height: 720, framerate: 30, bitrate: 4e6 }).catch(() => null);
-    if (!h264?.supported) missing.push('creating H.264 video');
+    // Asking about hardware first makes a freshly started browser take about three seconds to answer.
+    const h264 =
+      (await canEncodeVideo('avc', { hardwareAcceleration: 'prefer-software' }).catch(() => false)) ||
+      (await canEncodeVideo('avc').catch(() => false));
+    if (!h264) missing.push('creating H.264 video');
   }
   const brands = (navigator as { userAgentData?: { brands: { brand: string }[]; mobile: boolean } }).userAgentData;
   const tested = !!brands && !brands.mobile && brands.brands.some(({ brand }) => /Google Chrome|Microsoft Edge/.test(brand));

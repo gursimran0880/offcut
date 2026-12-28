@@ -42,4 +42,9 @@ export default async function setup() {
       codec: ['-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M', '-c:a', 'libopus'],
     }),
   ]);
+  // Phones store upright video sideways, with a note to turn it.
+  const turned = mediaPath('phone.mp4');
+  if (!existsSync(turned)) await ffmpeg(['-display_rotation', '-90', '-i', mediaPath('a30.mp4'), '-c', 'copy', turned]);
+  const mute = mediaPath('mute.mp4');
+  if (!existsSync(mute)) await ffmpeg(['-i', mediaPath('a30.mp4'), '-c', 'copy', '-an', mute]);
 }

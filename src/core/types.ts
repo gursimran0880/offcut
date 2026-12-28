@@ -58,6 +58,8 @@ export interface CaptionStyle {
 
 export interface Project {
   version: 1;
+  /** The untouched sample. Any edit clears this, and adding a video replaces it. */
+  sample?: boolean;
   name: string;
   assets: Record<string, MediaAsset>;
   clips: Clip[];

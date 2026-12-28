@@ -54,3 +54,24 @@ test('cancelling stops the export and leaves no file behind', async ({ page }) =
   });
   expect(left).toEqual([]);
 });
+
+test('video filmed upright on a phone stays upright', async ({ page }) => {
+  await openHarness(page, ['phone.mp4']);
+  const [details] = await page.evaluate(() => window.harness.describe());
+  expect([details!.width, details!.height]).toEqual([720, 1280]);
+  const { path } = await exportFile(page, ['phone.mp4'], edit([clip('0', 1.5, 2.5)], { aspect: 'vertical' }), 'phone.mp4');
+  // The source counter sits top left before turning clockwise, so it ends up top right.
+  // Red is the first colour bar: on the left before the turn, along the top after it.
+  const { stdout } = await ffmpeg(['-v', 'error', '-i', path, '-frames:v', '1', '-vf', 'crop=200:60:200:60,scale=1:1:flags=area,format=rgb24', '-f', 'rawvideo', '-']);
+  const [r, g, b] = stdout;
+  expect(r!).toBeGreaterThan(120);
+  expect(Math.max(g!, b!)).toBeLessThan(60);
+});
+
+test('a clip without sound exports with silence', async ({ page }) => {
+  const { path } = await exportFile(page, ['mute.mp4', 'a30.mp4'], edit([clip('0', 0.5, 2.5), clip('1', 0.5, 2.5)]), 'mute-first.mp4');
+  const found = await measurePulses(path);
+  expect(found.flashes).toEqual([15, 45, 75, 105]);
+  expect(found.beeps).toHaveLength(2);
+  expect(Math.abs(found.beeps[0]! - 2.5)).toBeLessThan(FRAME_MS / 1000);
+});
