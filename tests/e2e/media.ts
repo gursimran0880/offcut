@@ -1,0 +1,45 @@
+/** Makes the test clips with FFmpeg, so the engine is checked against files it did not write. */
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
+import ffmpegPath from 'ffmpeg-static';
+
+const run = promisify(execFile);
+export const ffmpeg = (args: string[]) =>
+  run(ffmpegPath as unknown as string, ['-hide_banner', '-nostdin', '-y', ...args], {
+    encoding: 'buffer',
+    maxBuffer: 1 << 30,
+  });
+
+const DIR = resolve('.tmp/media');
+export const mediaPath = (name: string) => resolve(DIR, name);
+
+/** Each second starts with a white flash and a beep, both lasting two frames of 30 fps. */
+const PULSE = 1 / 15;
+
+async function flashBeep(name: string, o: { fps: string; rate: number; seconds: number; size: string; codec: string[] }) {
+  const path = mediaPath(name);
+  if (existsSync(path)) return;
+  await ffmpeg([
+    '-f', 'lavfi', '-i', `testsrc2=s=${o.size}:r=${o.fps}:d=${o.seconds}`,
+    '-f', 'lavfi', '-i', `aevalsrc='0.5*sin(2*PI*1000*t)*lt(mod(t,1),${PULSE})':s=${o.rate}:d=${o.seconds}`,
+    '-vf', `eq=brightness=-0.35,drawbox=t=fill:color=white:enable='lt(mod(t+0.001,1),${PULSE})'`,
+    ...o.codec, '-shortest', path,
+  ]);
+}
+
+const h264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '250', '-bf', '3', '-c:a', 'aac'];
+
+export default async function setup() {
+  mkdirSync(DIR, { recursive: true });
+  await Promise.all([
+    flashBeep('a30.mp4', { fps: '30', rate: 44100, seconds: 12, size: '1280x720', codec: h264 }),
+    flashBeep('b2997.mp4', { fps: '30000/1001', rate: 48000, seconds: 8, size: '720x1280', codec: h264 }),
+    flashBeep('minute.mp4', { fps: '30', rate: 44100, seconds: 62, size: '1280x720', codec: h264 }),
+    flashBeep('c30.webm', {
+      fps: '30', rate: 48000, seconds: 6, size: '640x360',
+      codec: ['-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M', '-c:a', 'libopus'],
+    }),
+  ]);
+}
