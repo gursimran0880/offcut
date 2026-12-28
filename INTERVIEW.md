@@ -31,6 +31,8 @@ Offcut is a video editor that runs entirely in a browser tab. You add a clip, cu
 
 **A blank page for over three seconds.** Two tests failed in Edge because the app appeared late. Timing each step showed that the first question about hardware video encoding takes a freshly started browser about three seconds to answer. The start-up check now asks about software encoding, which takes about a tenth of a second, and hardware is looked up when an export begins. Opening the app went from 3.7 to 0.4 seconds (`src/engine/support.ts`).
 
+**Captions that vanished after a pause.** A one-minute test clip with pauses of about six seconds lost its last two sentences: 19 of 86 words were wrong or missing. The same speech with short pauses was perfect, so the silence was confusing the model. My first fix joined the speech together without the silences. Every word came back, but some last words were placed after the silence, about five seconds late. The final version finds each stretch of speech and transcribes it alone, so a word cannot cross a pause (`src/core/speech.ts`). All 86 words are now right.
+
 **A test failure that was not a bug.** Longer exports appeared to have their downloads cancelled. The same export worked outside the test runner, which pointed to the runner: its download folder went past Windows' 260 character path limit. Moving the folder fixed it. The lesson was to isolate the failure before changing product code.
 
 ## Ten likely questions
@@ -54,7 +56,7 @@ Every edit is a function from one project value to the next, without changing th
 Sound keeps going. On each screen refresh the worker shows the newest picture that is due and closes any older ones. If it falls more than 15 frames behind, it stops decoding what is already late and restarts a little ahead of the clock.
 
 **7. How do captions work, and how accurate are they?**
-A worker loads Whisper tiny (English) through Transformers.js when someone first asks. It reads the used parts of each clip as 16 kHz mono sound and returns words with times. Those are grouped into short captions at sentence ends, pauses and commas. A model this small makes mistakes: in the sample speech it hears "in this decade" as "dislocate". That is why every caption can be edited, and why the app asks people to check the wording.
+A worker loads Whisper tiny (English) through Transformers.js when someone first asks. It reads the used parts of each clip as 16 kHz mono sound, splits it at pauses longer than two seconds, and returns words with times. Those are grouped into short captions at sentence ends, pauses and commas. A model this small makes mistakes: in the sample speech it hears "in this decade" as "dislocate". That is why every caption can be edited, and why the app asks people to check the wording.
 
 **8. How do you back up "nothing is uploaded"?**
 The Content-Security-Policy in `public/_headers` allows connections only to the site itself and to Hugging Face, where the model comes from. A test records every request while captions are generated and fails on anything other than a plain download. Someone can also load the app once, go offline and keep editing, which is tested too.

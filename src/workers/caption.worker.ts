@@ -2,6 +2,7 @@
 import { env, pipeline, WhisperTextStreamer } from '@huggingface/transformers';
 import wasmFactory from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
 import wasmBinary from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import { findSpeech } from '../core/speech.ts';
 import { FPS, type CueWord } from '../core/types.ts';
 import { renderAudio } from '../engine/audio.ts';
 import { MediaPool } from '../engine/media.ts';
@@ -61,10 +62,8 @@ async function readSpeech(pool: MediaPool, { assetId, start, end }: CaptionRange
   return samples;
 }
 
-const isSilent = (samples: Float32Array) => samples.every((x) => Math.abs(x) < 0.003);
-
 /** Whisper writes sounds as [Music] or (applause). Those are not speech. */
-function cleanWords(chunks: { text: string; timestamp: [number, number | null] }[], range: CaptionRange): CueWord[] {
+function cleanWords(chunks: { text: string; timestamp: [number, number | null] }[], from: number, to: number): CueWord[] {
   const words: CueWord[] = [];
   let bracket = false;
   for (const { text, timestamp } of chunks) {
@@ -73,16 +72,16 @@ function cleanWords(chunks: { text: string; timestamp: [number, number | null] }
     const skip = bracket;
     if (/[\])♪*][.,!?]?$/.test(word)) bracket = false;
     if (skip || !word) continue;
+    const start = Math.min(to - 0.1, from + timestamp[0]);
+    const end = Math.min(to, from + (timestamp[1] ?? timestamp[0] + 0.4));
     // A piece without a leading space, such as "-five", continues the word before it.
     const previous = words.at(-1);
     if (previous && !/^\s/.test(text)) {
       previous.text += word;
-      previous.end = Math.max(previous.end, Math.min(range.end, range.start + (timestamp[1] ?? timestamp[0])));
+      previous.end = Math.max(previous.end, end);
       continue;
     }
-    const start = range.start + timestamp[0];
-    const end = Math.min(range.end, range.start + (timestamp[1] ?? timestamp[0] + 0.4));
-    if (start < range.end) words.push({ text: word, start, end: Math.max(end, start + 0.05) });
+    words.push({ text: word, start, end: Math.max(end, start + 0.05) });
   }
   return words;
 }
@@ -91,31 +90,31 @@ onmessage = async ({ data: { files, ranges } }: MessageEvent<CaptionRequest>) =>
   try {
     const transcribe = await loadModel();
     const pool = new MediaPool(files);
-    const chunksIn = (r: CaptionRange) => Math.max(1, Math.ceil((r.end - r.start - 2 * STRIDE_SECONDS) / (CHUNK_SECONDS - 2 * STRIDE_SECONDS)));
-    const total = ranges.reduce((sum, range) => sum + chunksIn(range), 0);
-    let done = 0;
-    reply({ type: 'listening', fraction: 0 });
+    const total = ranges.reduce((sum, range) => sum + range.end - range.start, 0);
+    let before = 0;
+    const heard = (seconds: number) => reply({ type: 'listening', fraction: Math.min(1, (before + seconds) / total) });
+    heard(0);
     for (const range of ranges) {
       const samples = await readSpeech(pool, range);
-      let words: CueWord[] = [];
-      if (!isSilent(samples)) {
-        const before = done;
+      const words: CueWord[] = [];
+      for (const { from, to } of findSpeech(samples, RATE)) {
+        let chunk = 0;
         const streamer = new WhisperTextStreamer(transcribe.tokenizer as never, {
           callback_function: () => {},
-          on_finalize: () => reply({ type: 'listening', fraction: Math.min(1, ++done / total) }),
+          on_finalize: () => heard(Math.min(to, from + ++chunk * (CHUNK_SECONDS - 2 * STRIDE_SECONDS))),
         });
-        const output = await transcribe(samples, {
+        const output = await transcribe(samples.subarray(Math.round(from * RATE), Math.round(to * RATE)), {
           return_timestamps: 'word',
           chunk_length_s: CHUNK_SECONDS,
           stride_length_s: STRIDE_SECONDS,
           streamer,
         } as never);
-        done = before;
         const chunks = (Array.isArray(output) ? output[0] : output)?.chunks ?? [];
-        words = cleanWords(chunks as never, range);
+        words.push(...cleanWords(chunks as never, range.start + from, Math.min(range.end, range.start + to)));
+        heard(to);
       }
-      done += chunksIn(range);
-      reply({ type: 'listening', fraction: done / total });
+      before += range.end - range.start;
+      heard(0);
       reply({ type: 'words', range, words });
     }
     await pool.dispose();

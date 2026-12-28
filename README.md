@@ -2,6 +2,8 @@
 
 A video editor with automatic captions that runs entirely in your browser. Add a clip, trim and split it, generate captions, and download an MP4. Nothing is uploaded, because your own computer does the work.
 
+**Try it:** https://offcut-app.pages.dev (Chrome or Edge on a computer)
+
 ![The Offcut editor with its sample project open](docs/editor.png)
 
 ## The problem
@@ -106,7 +108,7 @@ Flash times are only known to the nearest frame, so these figures show agreement
 
 **Opening the app.** Ready to edit in 0.4 seconds in a freshly started Chrome or Edge, from a local server. One run in each.
 
-**Captions.** 100 seconds of speech took 16 seconds to transcribe, after a first download of about 60 MB (a 44 MB model, plus the code that runs it). One run, on the same laptop. Accuracy was not measured. On the sample speech the model gets most words right, but hears "in this decade" as "dislocate".
+**Captions.** 100 seconds of speech took 16 seconds to transcribe, after a first download of about 60 MB (a 44 MB model, plus the code that runs it). One run, on the same laptop. Accuracy on real recordings was not measured. In a one-minute test script read by Windows' built-in voices, all 86 words were right, with pauses of 0.7, 3 and about 6 seconds between sentences. On the sample speech the model gets most words right, but hears "in this decade" as "dislocate".
 
 ## Known limits
 

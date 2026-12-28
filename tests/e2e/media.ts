@@ -47,4 +47,14 @@ export default async function setup() {
   if (!existsSync(turned)) await ffmpeg(['-display_rotation', '-90', '-i', mediaPath('a30.mp4'), '-c', 'copy', turned]);
   const mute = mediaPath('mute.mp4');
   if (!existsSync(mute)) await ffmpeg(['-i', mediaPath('a30.mp4'), '-c', 'copy', '-an', mute]);
+  // The sample's public-domain speech, with six seconds of silence between its parts.
+  const pauses = mediaPath('pauses.mp4');
+  if (!existsSync(pauses)) {
+    const parts = [['launch', 1, 9.6], ['voyage', 0.5, 7.95], ['landing', 0.5, 10.9]] as const;
+    const trims = parts.map(([, start, end], i) => `[${i + 1}:a]atrim=${start}:${end},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=6[a${i}];`);
+    await ffmpeg([
+      '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=60', ...parts.flatMap(([name]) => ['-i', `public/sample/${name}.mp4`]),
+      '-filter_complex', `${trims.join('')}[a0][a1][a2]concat=n=3:v=0:a=1[a]`, '-map', '0:v', '-map', '[a]', ...h264, '-shortest', pauses,
+    ]);
+  }
 }
