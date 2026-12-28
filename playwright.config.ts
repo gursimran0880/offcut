@@ -2,8 +2,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
+/**
+ * Two suites, one port. The engine suite drives the engine directly through the dev
+ * server. The app suite uses the finished build, with the headers the real host sends.
+ */
+const suite = process.env.SUITE === 'app' ? 'app' : 'engine';
+const url = suite === 'app' ? 'http://localhost:3003/' : 'http://localhost:3003/tests/harness/';
+
 export default defineConfig({
-  testDir: 'tests/e2e',
+  testDir: `tests/e2e/${suite}`,
   globalSetup: './tests/e2e/media.ts',
   // Chrome cancels downloads whose path passes Windows' 260 character limit, so keep it short.
   outputDir: process.platform === 'win32' ? join(tmpdir(), 'offcut-tests') : '.tmp/results',
@@ -11,6 +18,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : 3,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3003',
@@ -20,9 +28,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npx vite',
-    url: 'http://localhost:3003/tests/harness/',
+    command: suite === 'app' ? 'npx vite preview' : 'npx vite',
+    url,
     timeout: 20_000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 });

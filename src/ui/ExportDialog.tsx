@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from 'react';
+import { outputSize, type Resolution } from '../core/layout.ts';
+import { estimateExportBytes, formatBytes } from '../core/limits.ts';
+import { shortTime } from '../core/time.ts';
+import { timelineLength } from '../core/timeline.ts';
+import { FPS } from '../core/types.ts';
+import { removeOutput, startExport, type ExportJob } from '../engine/exportJob.ts';
+import { filesInUse, pause } from '../state/actions.ts';
+import { freeSpace } from '../state/storage.ts';
+import { getProject, useEditor } from '../state/store.ts';
+import { Dialog } from './Dialogs.tsx';
+
+type State =
+  | { step: 'ready' }
+  | { step: 'working'; frame: number; started: number }
+  | { step: 'done'; url: string; name: string; size: number; seconds: number }
+  | { step: 'failed'; message: string };
+
+const fileName = (name: string) => `${name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'offcut'}.mp4`;
+
+export function ExportDialog() {
+  const [project] = useState(getProject);
+  const [resolution, setResolution] = useState<Resolution>(1080);
+  const [state, setState] = useState<State>({ step: 'ready' });
+  const job = useRef<ExportJob>(null);
+  const url = useRef('');
+  const frames = timelineLength(project.clips);
+  const size = outputSize(project.aspect, resolution);
+  const estimate = estimateExportBytes(size.width, size.height, frames);
+
+  useEffect(() => {
+    pause();
+    return () => {
+      job.current?.cancel();
+      if (url.current) {
+        URL.revokeObjectURL(url.current);
+        void removeOutput();
+      }
+    };
+  }, []);
+
+  async function begin() {
+    if ((await freeSpace()) < estimate) {
+      setState({ step: 'failed', message: `This export needs about ${formatBytes(estimate)} of free disk space. Free some space or choose 720p.` });
+      return;
+    }
+    const started = performance.now();
+    setState({ step: 'working', frame: 0, started });
+    job.current = startExport(project, filesInUse(), resolution, (frame) => setState({ step: 'working', frame, started }));
+    try {
+      const file = await job.current.result;
+      job.current = null;
+      if (!file) return setState({ step: 'ready' });
+      url.current = URL.createObjectURL(file);
+      const name = fileName(project.name);
+      setState({ step: 'done', url: url.current, name, size: file.size, seconds: (performance.now() - started) / 1000 });
+      Object.assign(document.createElement('a'), { href: url.current, download: name }).click();
+    } catch (error) {
+      job.current = null;
+      setState({ step: 'failed', message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  const close = () => useEditor.setState({ dialog: null });
+  const working = state.step === 'working';
+
+  return (
+    <Dialog title={state.step === 'done' ? 'Your video is ready' : 'Export video'} onClose={() => (working ? job.current?.cancel() : close())}>
+      {state.step === 'done' ? (
+        <>
+          <video className="result" src={state.url} controls />
+          <p className="dialog-text">
+            Saved to your downloads as <strong>{state.name}</strong> ({formatBytes(state.size)}). {shortTime(frames)} of video took{' '}
+            {state.seconds.toFixed(1)} seconds.
+          </p>
+          <div className="dialog-actions">
+            <a className="button quiet" href={state.url} download={state.name}>
+              Download again
+            </a>
+            <button className="primary" onClick={close}>
+              Done
+            </button>
+          </div>
+        </>
+      ) : working ? (
+        <>
+          <Progress frame={state.frame} total={frames} started={state.started} />
+          <div className="dialog-actions">
+            <button className="quiet" onClick={() => job.current?.cancel()}>
+              Cancel export
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <fieldset className="choices">
+            <legend>Quality</legend>
+            {([1080, 720] as const).map((value) => {
+              const { width, height } = outputSize(project.aspect, value);
+              return (
+                <label key={value}>
+                  <input type="radio" name="resolution" checked={resolution === value} onChange={() => setResolution(value)} />
+                  <span>
+                    <strong>{value}p</strong>
+                    {width} × {height}, up to {formatBytes(estimateExportBytes(width, height, frames))}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <p className="dialog-text">
+            {shortTime(frames)} MP4 (H.264 and AAC, {FPS} fps), made on this computer. Change the shape from the top bar.
+          </p>
+          {state.step === 'failed' && (
+            <p className="dialog-text problem" role="alert">
+              The export did not finish. {state.message}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <button className="quiet" onClick={close}>
+              Close
+            </button>
+            <button className="primary" onClick={() => void begin()}>
+              Export MP4
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+function Progress({ frame, total, started }: { frame: number; total: number; started: number }) {
+  const seconds = (performance.now() - started) / 1000;
+  const left = frame > FPS ? Math.ceil((seconds / frame) * (total - frame)) : null;
+  return (
+    <div className="export-progress" role="status">
+      <div className="row">
+        <span className="big">{Math.floor((frame / total) * 100)}%</span>
+        <span className="dim">{left === null ? 'Starting' : left > 1 ? `About ${left} seconds left` : 'Finishing'}</span>
+      </div>
+      <progress value={frame} max={total} aria-label="Export progress" />
+      <p className="hint">You can switch to another window. Keep this tab open.</p>
+    </div>
+  );
+}

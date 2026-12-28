@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { clip, edit, exportFile, openHarness } from './helpers.ts';
-import { ffmpeg } from './media.ts';
+import { clip, edit, exportFile, openHarness } from '../helpers.ts';
+import { ffmpeg } from '../media.ts';
 
 const W = 1280;
 const H = 720;

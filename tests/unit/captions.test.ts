@@ -54,6 +54,12 @@ describe('wordsToCues', () => {
     const many = Array.from({ length: 40 }, (_, i) => word('wording', i * 0.35));
     for (const c of make(many)) expect(c.text.length).toBeLessThanOrEqual(38);
   });
+  it('does not strand the last word of a long sentence', () => {
+    const sentence = 'Thirty-five years ago they flew the wide Atlantic.'.split(' ').map((w, i) => word(w, i * 0.35));
+    const cues = make(sentence);
+    expect(cues).toHaveLength(2);
+    for (const c of cues) expect(c.text.split(' ').length).toBeGreaterThan(2);
+  });
   it('never overlaps the next caption', () => {
     const cues = make([word('Hi.', 0), word('There', 0.35)]);
     expect(cues[0]!.end).toBeLessThanOrEqual(cues[1]!.start);

@@ -50,22 +50,35 @@ const MAX_SECONDS = 3.5;
 const PAUSE_SECONDS = 0.6;
 const HOLD_SECONDS = 0.25;
 
-/** Groups recognised words into captions short enough to read, breaking at pauses and sentences. */
-export function wordsToCues(words: readonly CueWord[], assetId: string, newId: () => string): Cue[] {
-  const groups: CueWord[][] = [];
-  for (const word of words) {
-    const group = groups.at(-1);
-    const last = group?.at(-1);
-    const fits =
-      group &&
-      last &&
-      word.start - last.end < PAUSE_SECONDS &&
-      word.end - group[0]!.start <= MAX_SECONDS &&
-      [...group, word].map((w) => w.text).join(' ').length <= MAX_CHARS &&
-      !/[.!?]$/.test(last.text);
-    if (fits) group.push(word);
-    else groups.push([word]);
+const textOf = (words: readonly CueWord[]) => words.map((word) => word.text).join(' ');
+
+/**
+ * Halves a run of words until every part is short enough. Cutting near the middle,
+ * and after a comma when one is close, avoids captions of a single stranded word.
+ */
+function divide(words: CueWord[]): CueWord[][] {
+  const text = textOf(words);
+  const seconds = words.at(-1)!.end - words[0]!.start;
+  if (words.length < 2 || (text.length <= MAX_CHARS && seconds <= MAX_SECONDS)) return [words];
+  let best = 1;
+  let bestCost = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const before = textOf(words.slice(0, i));
+    const cost = Math.abs(before.length - text.length / 2) - (/[,;:]$/.test(before) ? text.length / 5 : 0);
+    if (cost < bestCost) [best, bestCost] = [i, cost];
   }
+  return [...divide(words.slice(0, best)), ...divide(words.slice(best))];
+}
+
+/** Groups recognised words into captions short enough to read, breaking at sentences and pauses. */
+export function wordsToCues(words: readonly CueWord[], assetId: string, newId: () => string): Cue[] {
+  const phrases: CueWord[][] = [];
+  for (const word of words) {
+    const last = phrases.at(-1)?.at(-1);
+    if (last && word.start - last.end < PAUSE_SECONDS && !/[.!?]$/.test(last.text)) phrases.at(-1)!.push(word);
+    else phrases.push([word]);
+  }
+  const groups = phrases.flatMap(divide);
   return groups.map((group, i) => {
     const nextStart = groups[i + 1]?.[0]?.start ?? Infinity;
     const end = group.at(-1)!.end;
@@ -74,7 +87,7 @@ export function wordsToCues(words: readonly CueWord[], assetId: string, newId: (
       assetId,
       start: group[0]!.start,
       end: Math.max(end, Math.min(end + HOLD_SECONDS, nextStart)),
-      text: group.map((word) => word.text).join(' '),
+      text: textOf(group),
       words: group,
     };
   });

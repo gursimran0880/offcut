@@ -1,4 +1,3 @@
-import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import {
   AudioSample,
   AudioSampleSource,
@@ -50,7 +49,11 @@ export async function exportMp4(options: ExportOptions): Promise<void> {
   // About 4 bits per pixel per second: 8 Mbps at 1080p and 3.7 Mbps at 720p.
   const quality = new Quality({ bitrate: Math.round(width * height * 4) });
   const hardwareAcceleration = await chooseAcceleration(width, height, quality);
-  if (!(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SAMPLE_RATE }))) registerAacEncoder();
+  if (!(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SAMPLE_RATE }))) {
+    // Some systems, Linux among them, cannot encode AAC. This brings our own encoder, only when needed.
+    const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
+    registerAacEncoder();
+  }
 
   const canvas = new OffscreenCanvas(width, height);
   const compositor = await Compositor.create(canvas);

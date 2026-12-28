@@ -81,8 +81,8 @@ async function* renderSegment(
   blockSize: number,
 ): AsyncGenerator<AudioBlock> {
   const perFrame = rate / FPS;
-  const total = (segment.out - segment.in) * perFrame;
-  const timelineStart = segment.at * perFrame;
+  const total = Math.round((segment.out - segment.in) * perFrame);
+  const timelineStart = Math.round(segment.at * perFrame);
   const from = media.sampleRate;
   const step = from / rate;
   const reach = resampleReach(from, rate);
@@ -138,11 +138,11 @@ export async function* renderAudio(
       yield* renderSegment(media, segment, rate, channels, blockSize);
       continue;
     }
-    const total = (segment.out - segment.in) * perFrame;
+    const total = Math.round((segment.out - segment.in) * perFrame);
     for (let done = 0; done < total; done += blockSize) {
       const count = Math.min(blockSize, total - done);
       yield {
-        start: segment.at * perFrame + done,
+        start: Math.round(segment.at * perFrame) + done,
         channels: Array.from({ length: channels }, () => new Float32Array(count)),
       };
     }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { clip, edit, exportFile, FRAME_MS, openHarness } from './helpers.ts';
-import { measurePulses, offsets } from './measure.ts';
-import { ffmpeg } from './media.ts';
+import { clip, edit, exportFile, FRAME_MS, openHarness } from '../helpers.ts';
+import { measurePulses, offsets } from '../measure.ts';
+import { ffmpeg } from '../media.ts';
 
 test('a trimmed clip keeps sound and picture in sync', async ({ page }) => {
   const { path } = await exportFile(page, ['a30.mp4'], edit([clip('0', 2.5, 8.5)]), 'trim.mp4');
