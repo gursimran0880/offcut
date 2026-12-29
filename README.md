@@ -26,6 +26,8 @@ Captioning a short clip usually means uploading it to someone else's server, wai
 
 ## How it works
 
+New to all this? **[How Offcut works (PDF)](docs/how-offcut-works.pdf)** explains the whole project in 26 illustrated pages, with no technical knowledge needed.
+
 ```mermaid
 flowchart LR
   file[Your video] --> disk[(Private browser storage)]
@@ -78,6 +80,7 @@ Then open http://localhost:3003, or http://localhost:3003/edit for the editor it
 | `npm test` | Unit tests |
 | `npm run test:engine` | Exports real files in Chrome and measures them with FFmpeg |
 | `npm run test:app` | Builds the site, then tests it with the headers the real host sends |
+| `node tools/guide.ts` | Remakes the PDF guide, and stops if anything in it does not fit |
 | `node tools/bench.ts` | Measures export speed, while `npm run dev` is running |
 
 The landing page is `index.html` with `src/landing/`. The editor is `edit.html`, served at `/edit`.
