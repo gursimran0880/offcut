@@ -6,6 +6,7 @@ import { timelineLength } from '../core/timeline.ts';
 import { FPS } from '../core/types.ts';
 import { removeOutput, startExport, type ExportJob } from '../engine/exportJob.ts';
 import { filesInUse, pause, previewCanvas } from '../state/actions.ts';
+import { remember, useMemory } from '../state/memory.ts';
 import { safeName } from '../state/projectFiles.ts';
 import { freeSpace } from '../state/storage.ts';
 import { getProject, useEditor } from '../state/store.ts';
@@ -21,7 +22,7 @@ const fileName = (name: string) => `${safeName(name)}.mp4`;
 
 export function ExportDialog() {
   const [project] = useState(getProject);
-  const [resolution, setResolution] = useState<Resolution>(1080);
+  const resolution: Resolution = useMemory((m) => m.resolution);
   const [state, setState] = useState<State>({ step: 'ready' });
   const job = useRef<ExportJob>(null);
   const url = useRef('');
@@ -107,7 +108,7 @@ export function ExportDialog() {
               const { width, height } = outputSize(project.aspect, value);
               return (
                 <label key={value}>
-                  <input type="radio" name="resolution" checked={resolution === value} onChange={() => setResolution(value)} />
+                  <input type="radio" name="resolution" checked={resolution === value} onChange={() => remember({ resolution: value })} />
                   <strong>{value}p</strong>
                   <span>
                     {width} × {height}

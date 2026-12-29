@@ -39,6 +39,10 @@ Offcut is a video editor that runs entirely in a browser tab. You add a clip, cu
 
 **Fast clips that would not play.** At double speed the export worked, but the preview never started. Playback waited for eight decoded pictures, and the browser's video decoder stopped at seven, because it reuses a small set of picture buffers and we were still holding them. Each side was waiting for the other. Playback now starts with four pictures and never waits longer than a second after the first (`src/workers/preview.worker.ts`). A test that plays with every effect on found this.
 
+**Keeping many projects without losing a video.** Videos are large, so ones that no project uses must be deleted. A mistake there would destroy someone's work. The clean-up in `src/state/actions.ts` keeps any video mentioned by the open project, by its undo steps, or by any saved project. If even one saved project cannot be read, it deletes nothing. Before another project opens, the current one is written to disk first, and if that fails the switch is cancelled.
+
+**Opening a file from a stranger.** An `.offcut` file is an ordinary uncompressed ZIP, so any unzip program can get the videos out. Bad data inside one could be saved and then stop the app from opening every time. So `src/core/projectFile.ts` reads each field by name, checks its type and range, and drops what does not fit. Video lengths and sizes are measured again rather than believed, and everything gets a new id, so a file cannot overwrite a project that is already there.
+
 ## Ten likely questions
 
 **1. Why do it in the browser at all?**

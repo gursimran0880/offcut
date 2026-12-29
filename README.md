@@ -20,7 +20,8 @@ Captioning a short clip usually means uploading it to someone else's server, wai
 - **Preview:** frame-accurate, and drawn by the same code as the export.
 - **Captions:** recognised on your device, editable, and burned into the video in one of three styles. They can also be saved as SRT or VTT subtitles.
 - **Export:** MP4 (H.264 and AAC) in landscape, square or vertical, at 720p or 1080p, with progress and cancel. Bars can be filled with a blurred copy of the picture.
-- **Saving:** the project and its videos stay in your browser, so a refresh loses nothing.
+- **Projects:** every project and its videos stay in your browser, so a refresh loses nothing. A project can be copied, or saved as one `.offcut` file and opened on another computer.
+- **Memory:** new projects start with your last caption style, text colours and export quality. A name or word you correct twice is right the next time captions are generated.
 - **Offline:** installable, and works without a connection after the first visit. Captions need one download first.
 
 ## How it works
@@ -56,7 +57,7 @@ flowchart LR
 | `src/core` | Editing rules, captions, layout and history. No browser code, fully unit tested. |
 | `src/engine` | Decoding, sound, drawing, export and playback. |
 | `src/workers` | The background jobs: preview, export, captions, and timeline pictures. |
-| `src/state` | The open project, every action on it, and saving. |
+| `src/state` | The open project, every action on it, the saved projects, and what is remembered between them. |
 | `src/ui` | The React interface. |
 
 [INTERVIEW.md](INTERVIEW.md) explains the design choices and the hardest problems.

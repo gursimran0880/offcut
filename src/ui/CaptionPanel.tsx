@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { placeCues, type PlacedCue } from '../core/captions.ts';
+import { inUse } from '../core/words.ts';
 import { formatBytes } from '../core/limits.ts';
 import { timecode } from '../core/time.ts';
 import type { CaptionPosition, CaptionPreset } from '../core/types.ts';
 import {
   addCueAtPlayhead, cancelCaptions, downloadSubtitles, editCueText, finishEdit, generateCaptions, removeCue, seek, setCaptionStyle,
 } from '../state/actions.ts';
+import { addFix, forgetFix, learnFrom, useMemory } from '../state/memory.ts';
 import { useEditor, useProject, type CaptionJob } from '../state/store.ts';
 import { Captions, Plus, Trash } from './icons.tsx';
 import { Button, EmptyState, Field, IconButton, PresetGrid, PresetTile, Segmented, Slider, Switch, Tabs, type SegmentedOption, type TabItem } from './kit/index.ts';
@@ -22,16 +24,18 @@ const PRESETS: readonly [CaptionPreset, string][] = [
   ['highlight', 'Word by word'],
 ];
 
-const VIEWS: readonly TabItem<'list' | 'style'>[] = [
+type View = 'list' | 'style' | 'words';
+const VIEWS: readonly TabItem<View>[] = [
   { value: 'list', label: 'List' },
   { value: 'style', label: 'Style' },
+  { value: 'words', label: 'Words' },
 ];
 
 export function CaptionPanel() {
   const clips = useProject((p) => p.clips);
   const cues = useProject((p) => p.cues);
   const job = useEditor((s) => s.captionJob);
-  const [view, setView] = useState<'list' | 'style'>('list');
+  const [view, setView] = useState<View>('list');
   const placed = useMemo(() => placeCues(clips, cues), [clips, cues]);
   const addButton = (
     <Button wide icon={Plus} hint="Add a caption at the playhead" shortcut="C" disabled={!clips.length} onClick={addCueAtPlayhead}>
@@ -50,9 +54,11 @@ export function CaptionPanel() {
     <div className="panel-body">
       <Tabs label="Caption views" value={view} items={VIEWS} controls="caption-view" onChange={setView} />
       {job && <Progress job={job} />}
-      <div id="caption-view" className="caption-view" role="tabpanel" aria-label={view === 'list' ? 'List' : 'Style'}>
+      <div id="caption-view" className="caption-view" role="tabpanel" aria-label={VIEWS.find(({ value }) => value === view)!.label}>
         {view === 'style' ? (
           <Style />
+        ) : view === 'words' ? (
+          <Words />
         ) : (
           <ol className="cues">
             {placed.map((cue) => (
@@ -109,6 +115,53 @@ function Style() {
   );
 }
 
+/** Names and words the speech model keeps getting wrong. */
+function Words() {
+  const fixes = inUse(useMemory((m) => m.fixes));
+  const [heard, setHeard] = useState('');
+  const [write, setWrite] = useState('');
+  return (
+    <div className="controls">
+      <p className="hint">Useful for names. Offcut corrects these the next time it generates captions. It also learns a word when you correct it twice.</p>
+      <form
+        className="word-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!heard.trim() || !write.trim()) return;
+          addFix(heard, write);
+          setHeard('');
+          setWrite('');
+        }}
+      >
+        <label>
+          It hears
+          <input value={heard} maxLength={60} autoComplete="off" onChange={(event) => setHeard(event.target.value)} />
+        </label>
+        <label>
+          Write
+          <input value={write} maxLength={60} autoComplete="off" onChange={(event) => setWrite(event.target.value)} />
+        </label>
+        <button type="submit" className="button" data-variant="secondary" data-size="m" disabled={!heard.trim() || !write.trim()}>
+          <Plus />
+          Add word
+        </button>
+      </form>
+      {fixes.length > 0 && (
+        <ul className="words">
+          {fixes.map((fix) => (
+            <li key={fix.heard}>
+              <span>
+                <s>{fix.heard}</s> <strong>{fix.write}</strong>
+              </span>
+              <IconButton label={`Forget ${fix.write}`} hint="Stop correcting this word" icon={Trash} size="s" onClick={() => forgetFix(fix.heard)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const FirstCaptions = ({ disabled }: { disabled: boolean }) => (
   <EmptyState
     title="No captions yet"
@@ -145,6 +198,8 @@ function Progress({ job }: { job: CaptionJob }) {
 function CueRow({ placed }: { placed: PlacedCue }) {
   const { cue, from, to, text } = placed;
   const row = useRef<HTMLLIElement>(null);
+  /** The recognised wording, while someone is correcting it. */
+  const heard = useRef<string | null>(null);
   const selected = useEditor((s) => s.selection?.type === 'cue' && s.selection.id === cue.id);
   const active = useEditor((s) => s.playhead >= from && s.playhead < to);
   useEffect(() => {
@@ -160,11 +215,16 @@ function CueRow({ placed }: { placed: PlacedCue }) {
         rows={1}
         value={text}
         onFocus={() => {
+          heard.current = cue.words && text === cue.text ? text : null;
           useEditor.setState({ selection: { type: 'cue', id: cue.id } });
           if (!active) seek(from);
         }}
         onChange={(event) => editCueText(cue.id, event.target.value)}
-        onBlur={finishEdit}
+        onBlur={() => {
+          finishEdit();
+          if (heard.current !== null) learnFrom(heard.current, text);
+          heard.current = null;
+        }}
       />
       <IconButton label={`Delete caption at ${timecode(from)}`} hint="Delete this caption" icon={Trash} size="s" onClick={() => removeCue(cue.id)} />
     </li>

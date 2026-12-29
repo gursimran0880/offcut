@@ -7,6 +7,7 @@ import {
 } from '../core/timeline.ts';
 import { placeTitle } from '../core/titles.ts';
 import { toSubtitles } from '../core/subtitles.ts';
+import { applyFixes } from '../core/words.ts';
 import { FPS, type CaptionStyle, type Clip, type CueWord, type Look, type MediaAsset, type Music, type Project, type Title } from '../core/types.ts';
 import { describeMedia, MediaError } from '../engine/media.ts';
 import { Player } from '../engine/player.ts';
@@ -16,6 +17,7 @@ import {
   freeSpace, listLibrary, loadMedia, loadProject, readFromLibrary, removeFromLibrary, saveMedia, saveProject, saveToLibrary, sweepMedia,
   type SavedProject,
 } from './storage.ts';
+import { rememberCaptionStyle, useMemory } from './memory.ts';
 import { packProject, PROJECT_FILE, safeName, unpackProject } from './projectFiles.ts';
 import { emptyProject, getLength, getProject, notify, useEditor } from './store.ts';
 
@@ -225,8 +227,10 @@ export const removeAsset = (id: string) =>
 export const setProjectField = <K extends 'name' | 'aspect' | 'fit'>(key: K, value: Project[K]) =>
   edit((project) => (project[key] === value ? project : { ...project, [key]: value }), key === 'name' ? 'name' : undefined);
 
-export const setCaptionStyle = (style: Partial<CaptionStyle>) =>
+export function setCaptionStyle(style: Partial<CaptionStyle>) {
   edit((project) => ({ ...project, captionStyle: { ...project.captionStyle, ...style } }), `style:${Object.keys(style)[0]}`);
+  rememberCaptionStyle(style);
+}
 
 // ---- Captions ----
 
@@ -290,7 +294,7 @@ export function generateCaptions() {
         set({ captionJob: { stage: 'listening', fraction: data.fraction } });
         break;
       case 'words':
-        found.push({ ...data.range, words: data.words });
+        found.push({ ...data.range, words: applyFixes(data.words, useMemory.getState().fixes) });
         break;
       case 'error':
         cancelCaptions();
@@ -373,7 +377,7 @@ export async function importFiles(list: Iterable<File>) {
         if (!add) continue;
       }
       if (getProject().sample && details.kind !== 'audio') {
-        open(emptyProject());
+        open(freshProject());
         notify('Started a new project with your video. The sample is still under Media.');
       }
       const asset: MediaAsset = { id: newId(), name: file.name, ...details };
@@ -431,6 +435,12 @@ const tidy = () =>
     const { past, present, future } = get().history;
     return new Set([...past, present, ...future, ...entries.map((entry) => entry.project)].flatMap((project) => Object.keys(project.assets)));
   }).catch((error) => console.error(error));
+
+/** An empty project that starts with the caption style used last. */
+function freshProject() {
+  const project = emptyProject();
+  return { ...project, captionStyle: { ...project.captionStyle, ...useMemory.getState().captionStyle } };
+}
 
 const isBlank = (project: Project) => !Object.keys(project.assets).length && !project.titles?.length;
 
@@ -541,7 +551,7 @@ export async function duplicateProject({ project, cover }: SavedProject) {
 }
 
 export async function deleteProject(id: string) {
-  if (getProject().id === id) open(emptyProject());
+  if (getProject().id === id) open(freshProject());
   await removeFromLibrary(id);
   await tidy();
 }
@@ -574,7 +584,7 @@ async function loadSample() {
   for (const [asset, file] of loaded) void store(asset, file);
 }
 
-export const newProject = () => change(() => open(emptyProject()), 'A new project could not be started, because the open one could not be saved first.');
+export const newProject = () => change(() => open(freshProject()), 'A new project could not be started, because the open one could not be saved first.');
 
 export async function start() {
   player = new Player(previewCanvas, {

@@ -2,6 +2,7 @@ import { titlesAt } from '../core/titles.ts';
 import { timecode } from '../core/time.ts';
 import type { Title, TitleStyle } from '../core/types.ts';
 import { addTitle, finishEdit, removeTitle, seek, setTitle } from '../state/actions.ts';
+import { rememberColor, useMemory } from '../state/memory.ts';
 import { getProject, useEditor, useProject } from '../state/store.ts';
 import { Trash } from './icons.tsx';
 import { Field, IconButton, PresetGrid, PresetTile, Section, Segmented, Slider } from './kit/index.ts';
@@ -77,6 +78,25 @@ export function showTitle(title: Title) {
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
+/** White, then the app's own amber and cream. */
+const COLORS = ['#ffffff', '#d9a652', '#eef1d6'];
+
+/** The usual colours, then the ones this person has chosen before. */
+function Colors({ value, onChange }: { value: string; onChange(color: string): void }) {
+  const mine = useMemory((m) => m.colors);
+  return (
+    <div className="colors" role="group" aria-label="Recent colours">
+      {[...COLORS, ...mine].map((color) => (
+        <button key={color} type="button" aria-label={`Use ${color}`} title={color} aria-pressed={color === value} onClick={() => onChange(color)}>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="9.5" fill={color} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** For the inspector. */
 export function TitleControls({ title }: { title: Title }) {
   const change = (more: Partial<Preset>) => setTitle(title.id, more);
@@ -93,8 +113,21 @@ export function TitleControls({ title }: { title: Title }) {
           />
           <Slider label="Size" min={30} max={300} value={title.size} onChange={(size) => change({ size })} onCommit={finishEdit} />
           <Field label="Colour" inline>
-            <input type="color" className="swatch" value={title.color} onChange={(event) => change({ color: event.target.value })} onBlur={finishEdit} />
+            <input
+              type="color" className="swatch" value={title.color} onChange={(event) => change({ color: event.target.value })}
+              onBlur={() => {
+                finishEdit();
+                if (!COLORS.includes(title.color)) rememberColor(title.color);
+              }}
+            />
           </Field>
+          <Colors
+            value={title.color}
+            onChange={(color) => {
+              change({ color });
+              finishEdit();
+            }}
+          />
         </div>
       </Section>
       <Section title="Place">
