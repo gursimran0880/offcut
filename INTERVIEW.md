@@ -35,6 +35,10 @@ Offcut is a video editor that runs entirely in a browser tab. You add a clip, cu
 
 **A test failure that was not a bug.** Longer exports appeared to have their downloads cancelled. The same export worked outside the test runner, which pointed to the runner: its download folder went past Windows' 260 character path limit. Moving the folder fixed it. The lesson was to isolate the failure before changing product code.
 
+**Changing speed without changing pitch.** Playing sound faster normally makes voices squeak. `src/engine/stretch.ts` cuts the sound into 40 ms windows and lays them over each other at a new spacing (a method called WSOLA). It moves each window by up to 10 ms to where its wave best continues the one before. In the tests, a 440 Hz tone stays within 1 Hz at 0.5×, 1.5× and 3×.
+
+**Fast clips that would not play.** At double speed the export worked, but the preview never started. Playback waited for eight decoded pictures, and the browser's video decoder stopped at seven, because it reuses a small set of picture buffers and we were still holding them. Each side was waiting for the other. Playback now starts with four pictures and never waits longer than a second after the first (`src/workers/preview.worker.ts`). A test that plays with every effect on found this.
+
 ## Ten likely questions
 
 **1. Why do it in the browser at all?**
@@ -65,4 +69,4 @@ The Content-Security-Policy in `public/_headers` allows connections only to the 
 First, make small preview copies of large files, so scrubbing 4K stays quick. Next, skip re-encoding for parts that are only trimmed. I would also send speech to the model in overlapping pieces as it is read, instead of holding a whole clip's sound in memory. For now the app warns about large files before adding them.
 
 **10. What are the weakest parts today?**
-Output is fixed at 30 fps, so 60 fps footage loses half its frames. Captions are English only. HEVC video, common on iPhones, works only where the browser can decode it. Firefox and Safari are untested. The README lists these limits as well.
+Output is fixed at 30 fps, so 60 fps footage loses half its frames. There is one video track and no transitions. Captions are English only. HEVC video, common on iPhones, works only where the browser can decode it. Firefox and Safari are untested. The README lists these limits as well.

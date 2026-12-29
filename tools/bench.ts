@@ -20,7 +20,7 @@ if (!existsSync(source)) {
 
 const ROUNDS = 3;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'chrome' });
-const page = await browser.newPage({ baseURL: 'http://localhost:3003' });
+const page = await browser.newPage({ baseURL: `http://localhost:${process.env.OFFCUT_PORT ?? 3003}` });
 const leaks: string[] = [];
 page.on('console', (message) => /garbage collected without being closed/.test(message.text()) && leaks.push(message.text()));
 await openHarness(page, ['bench1080.mp4']);
@@ -28,17 +28,27 @@ await openHarness(page, ['bench1080.mp4']);
 await page.evaluate((p) => window.harness.export(p, 720), edit([clip('0', 0, 1)]));
 
 console.log(`${browser.version()} on ${cpus()[0]!.model.trim()}`);
-for (const [seconds, resolution] of [[15, 1080], [60, 1080], [60, 720]] as const) {
+/** A filter, a blurred background, a title, captions lit word by word, volume and fades. */
+const dressed = edit([{ ...clip('0', 0.5, 60.5), look: { preset: 'film' }, volume: 0.8, fadeIn: 15, fadeOut: 15 }], {
+  fit: 'blur', aspect: 'square',
+  titles: [{ id: 't', text: 'A title', from: 0, to: 1800, style: 'box', size: 90, color: '#d9a652', x: 0.5, y: 0.12 }],
+  cues: [{ id: 'c', assetId: '0', start: 0, end: 61, text: 'words lit one by one as they are spoken' }],
+  captionStyle: { visible: true, position: 'bottom', size: 64, preset: 'highlight' },
+});
+const plain = (seconds: number) => edit([clip('0', 0.5, 0.5 + seconds)]);
+for (const [name, project, seconds, resolution] of [
+  ['plain', plain(15), 15, 1080], ['plain', plain(60), 60, 1080], ['plain', plain(60), 60, 720], ['every effect, square', dressed, 60, 1080],
+] as const) {
   const times: number[] = [];
   let size = 0;
   for (let i = 0; i < ROUNDS; i++) {
-    const result = await page.evaluate(([p, r]) => window.harness.export(p, r), [edit([clip('0', 0.5, 0.5 + seconds)]), resolution] as const);
+    const result = await page.evaluate(([p, r]) => window.harness.export(p, r), [project, resolution] as const);
     times.push(result.ms / 1000);
     size = result.size;
   }
   const median = times.toSorted((a, b) => a - b)[1]!;
   console.log(
-    `${seconds} s at ${resolution}p: median ${median.toFixed(1)} s (${times.map((t) => t.toFixed(1)).join(', ')}), ${(seconds / median).toFixed(1)}x real time, ${(size / 1e6).toFixed(1)} MB`,
+    `${name}, ${seconds} s at ${resolution}p: median ${median.toFixed(1)} s (${times.map((t) => t.toFixed(1)).join(', ')}), ${(seconds / median).toFixed(1)}x real time, ${(size / 1e6).toFixed(1)} MB`,
   );
 }
 console.log(`frames leaked: ${leaks.length}`);

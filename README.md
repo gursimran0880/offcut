@@ -1,6 +1,6 @@
 # Offcut
 
-A video editor with automatic captions that runs entirely in your browser. Add a clip, trim and split it, generate captions, and download an MP4. Nothing is uploaded, because your own computer does the work.
+A video editor with automatic captions that runs entirely in your browser. Add a clip, cut it, generate captions, add text, music and filters, and download an MP4. Nothing is uploaded, because your own computer does the work.
 
 **Try it:** https://offcut-app.pages.dev (Chrome or Edge on a computer)
 
@@ -12,10 +12,14 @@ Captioning a short clip usually means uploading it to someone else's server, wai
 
 ## What it does
 
-- **Edit:** several clips on one timeline, with split, drag to trim, reorder, delete, undo and redo.
+- **Edit:** several clips on one timeline, with split, drag to trim, reorder, duplicate, delete, undo and redo. Edges snap to the playhead.
+- **Clip controls:** speed from 0.25× to 4× without changing the pitch, volume, mute, fades, zoom, position, turn and flip.
+- **Colour:** six filters, plus brightness, contrast, colour and warmth.
+- **Text:** titles in four styles on their own track, dragged into place on the picture.
+- **Music:** one track that can repeat, fade, and get quieter when the clips have sound.
 - **Preview:** frame-accurate, and drawn by the same code as the export.
-- **Captions:** recognised on your device, editable, and burned into the video.
-- **Export:** MP4 (H.264 and AAC) in landscape, square or vertical, at 720p or 1080p, with progress and cancel.
+- **Captions:** recognised on your device, editable, and burned into the video in one of three styles. They can also be saved as SRT or VTT subtitles.
+- **Export:** MP4 (H.264 and AAC) in landscape, square or vertical, at 720p or 1080p, with progress and cancel. Bars can be filled with a blurred copy of the picture.
 - **Saving:** the project and its videos stay in your browser, so a refresh loses nothing.
 - **Offline:** installable, and works without a connection after the first visit. Captions need one download first.
 
@@ -34,8 +38,8 @@ flowchart LR
     captions[Captions<br/>Whisper tiny]
   end
   subgraph engine [Shared engine]
-    decode[Decode<br/>Mediabunny + WebCodecs] --> draw[Draw picture<br/>and caption]
-    decode --> mix[Resample<br/>sound]
+    decode[Decode<br/>Mediabunny + WebCodecs] --> draw[Draw picture, colour,<br/>captions and titles]
+    decode --> mix[Resample, change speed<br/>and mix sound]
   end
   disk --> decode
   core --> preview & export & captions
@@ -83,7 +87,7 @@ It is a static site. On Cloudflare Pages, use the build command `npm run build` 
 
 ## Measured results
 
-Measured on 28 December 2026 on a laptop with an AMD Ryzen 7 6800H, 16 GB of memory, Windows 11 and Chrome 160.
+Measured on 28 December 2026 on a laptop with an AMD Ryzen 7 6800H, 16 GB of memory, Windows 11 and Chrome 160. The export times are from before speed, colour, text and music were added, and have not been measured again since.
 
 **Export time against clip length.** Source: 1080p H.264 at about 12 Mbps with added noise. Each figure is the median of three runs.
 
@@ -116,7 +120,7 @@ Flash times are only known to the nearest frame, so these figures show agreement
 - Exports are always 30 fps, so 60 fps footage loses half its frames.
 - Captions are English only, and the small model makes mistakes. Check the wording.
 - Some formats depend on the browser. HEVC video from iPhones may not open everywhere.
-- One video track. No transitions, effects, music track or volume control.
+- One video track and one music track. No transitions between clips.
 - A project lives in one browser on one device. Clearing the browser's data deletes it.
 - 4K and very long files work slowly, and the app warns before adding them.
 
@@ -125,7 +129,7 @@ Flash times are only known to the nearest frame, so these figures show agreement
 - [Mediabunny](https://mediabunny.dev) (MPL-2.0) reads and writes media files.
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) and [ONNX Runtime](https://onnxruntime.ai) (MIT) run the speech model.
 - [Whisper tiny.en](https://huggingface.co/openai/whisper-tiny.en) by OpenAI (Apache-2.0), [converted by the ONNX community](https://huggingface.co/onnx-community/whisper-tiny.en_timestamped).
-- [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (SIL Open Font License).
+- [Archivo](https://github.com/Omnibus-Type/Archivo) typeface in videos and [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex) in the interface (both SIL Open Font License).
 - Sample footage courtesy of NASA: [Artemis I launch](https://images.nasa.gov/details/KSC-20221116-MH-NAS01-0001-Artemis_I_Launch_Engineering_Views_Tracking_LC_39B-3319023), [4K Earth Views](https://images.nasa.gov/details/jsc2021m000138_4K_Earth_Views_Extended_Cut_for_Earth_Day_%202021_210422-4KMP4) and [Apollo 11 moonwalk](https://images.nasa.gov/details/Apollo_11_moonwalk_montage_720p). The clips were cropped and given new sound. NASA does not endorse Offcut. The sample sound is from President John F. Kennedy's address at Rice University, 12 September 1962, [marked public domain](https://commons.wikimedia.org/wiki/File:Jfk_rice_university_we_choose_to_go_to_the_moon.ogg), from the John F. Kennedy Presidential Library and Museum.
 - FFmpeg checks the exports during testing. It is not part of the app.
 
