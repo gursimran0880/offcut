@@ -3,12 +3,12 @@ import type { Project } from '../../../src/core/types.ts';
 import { mediaPath } from '../media.ts';
 
 /** Needs the internet once per run: the speech model comes from Hugging Face. */
-test('captions are recognised from real speech, on this device', async ({ page }) => {
+test('captions are recognised from real speech, on this device', async ({ page, baseURL }) => {
   const outside = new Set<string>();
   const uploads: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.protocol.startsWith('http') && url.hostname !== 'localhost') outside.add(url.hostname);
+    if (url.protocol.startsWith('http') && url.hostname !== new URL(baseURL!).hostname) outside.add(url.hostname);
     if (request.method() !== 'GET') uploads.push(`${request.method()} ${url.hostname}`);
   });
   const errors: string[] = [];
