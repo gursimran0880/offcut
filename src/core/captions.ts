@@ -50,16 +50,31 @@ export const cueAt = (placed: readonly PlacedCue[], frame: number) =>
 
 export const cueTextAt = (placed: readonly PlacedCue[], frame: number) => cueAt(placed, frame)?.text ?? null;
 
-/** Position of the word being spoken, or -1 when the wording was changed by hand. */
-export function spokenWord({ cue, text, origin, speed }: PlacedCue, frame: number): number {
-  if (!cue.words) return -1;
-  const seconds = ((frame - origin) * speed) / FPS;
-  // A trimmed caption shows only some of its words, so count from the first one still shown.
-  const shown = text.split(' ').length;
-  const all = cue.words.flatMap((word) => word.text.split(' ').map(() => word));
-  const skipped = shown === all.length ? 0 : all.findIndex((_, i) => all.slice(i, i + shown).map((w) => w.text).join(' ') === text);
-  if (skipped < 0) return -1;
-  return Math.max(0, all.slice(skipped, skipped + shown).findLastIndex((word) => word.start <= seconds));
+/**
+ * Position of the word being spoken. Captions typed or changed by hand have no word
+ * timings, so their time is shared out by word length instead.
+ */
+export function spokenWord(placed: PlacedCue, frame: number): number {
+  const shown = placed.text.split(/\s+/).filter(Boolean);
+  const timed = wordStarts(placed, shown);
+  if (timed) {
+    const seconds = ((frame - placed.origin) * placed.speed) / FPS;
+    return Math.max(0, timed.findLastIndex((start) => start <= seconds));
+  }
+  const total = shown.reduce((sum, word) => sum + word.length + 1, 0);
+  let left = ((frame - placed.from) / (placed.to - placed.from)) * total;
+  const at = shown.findIndex((word) => (left -= word.length + 1) < 0);
+  return at < 0 ? shown.length - 1 : at;
+}
+
+/** When each shown word starts, or null if the timings do not match the text. */
+function wordStarts({ cue }: PlacedCue, shown: string[]): number[] | null {
+  const all = cue.words?.flatMap(({ text, start }) => text.split(/\s+/).filter(Boolean).map((part) => ({ part, start }))) ?? [];
+  // A trimmed caption shows only some of its words, so find where they begin.
+  for (let skip = 0; skip + shown.length <= all.length; skip++) {
+    if (shown.every((word, i) => all[skip + i]!.part === word)) return all.slice(skip, skip + shown.length).map(({ start }) => start);
+  }
+  return null;
 }
 
 const MAX_CHARS = 38;

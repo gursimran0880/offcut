@@ -135,6 +135,12 @@ describe('spoken words and subtitle files', () => {
     expect(spokenWord(cueAt(cut, 2)!, 2)).toBe(0);
     expect(spokenWord(cueAt(cut, 18)!, 18)).toBe(1);
   });
+  it('shares the time out by word length when there are no timings', () => {
+    const typed = placeCues([clip('a', 0, 90)], [{ id: 'c', assetId: 'x', start: 0, end: 3, text: 'extraordinary to me' }]);
+    const spoken = Array.from({ length: 90 }, (_, f) => spokenWord(typed[0]!, f));
+    expect([spoken[0], spoken[40], spoken[89]]).toEqual([0, 0, 2]);
+    expect(spoken).toEqual(spoken.toSorted((a, b) => a - b));
+  });
   it('writes SRT and VTT', () => {
     const placed = placeCues([clip('a', 0, 90)], [cue]);
     expect(toSubtitles(placed, 'srt')).toBe('1\n00:00:01,000 --> 00:00:02,400\none two three\n');
