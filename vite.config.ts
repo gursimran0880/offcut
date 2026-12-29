@@ -54,6 +54,9 @@ export default defineConfig({
         description: 'Trim, split and caption short videos on your own computer.',
         theme_color: '#0B2D1B',
         background_color: '#0B2D1B',
+        // The app is the editor. The id keeps copies installed when it lived at the root.
+        id: '/',
+        start_url: '/edit',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -81,6 +84,7 @@ export default defineConfig({
   worker: { format: 'es' },
   // Workers import these late; naming them stops the dev server reloading mid-session.
   optimizeDeps: { include: ['mediabunny', '@mediabunny/aac-encoder', '@huggingface/transformers'] },
-  build: { target: 'es2023' },
+  // The landing page and the editor are separate pages, so a visitor does not download the editor to read about it.
+  build: { target: 'es2023', rolldownOptions: { input: ['index.html', 'edit.html'] } },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

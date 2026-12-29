@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('opens and exports without a connection after the first visit', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect(page.getByText('Saved on this device')).toBeVisible();

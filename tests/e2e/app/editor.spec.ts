@@ -12,7 +12,7 @@ async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  await page.goto('/');
+  await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   return errors;
 }
@@ -170,11 +170,11 @@ test('problems are explained kindly', async ({ page, context }) => {
   await expect(page.getByText(/“notes.mp4” could not be added.*Try an MP4/)).toBeVisible();
 
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/edit');
   await expect(second.getByRole('heading', { name: 'Offcut is open in another tab' })).toBeVisible();
 
   const old = await context.newPage();
   await old.addInitScript(() => delete (window as { VideoEncoder?: unknown }).VideoEncoder);
-  await old.goto('/');
+  await old.goto('/edit');
   await expect(old.getByText('creating video files (WebCodecs)')).toBeVisible();
 });
