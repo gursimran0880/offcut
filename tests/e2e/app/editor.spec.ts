@@ -21,7 +21,6 @@ async function open(page: Page) {
 async function openWith(page: Page, name: string) {
   const errors = await open(page);
   await page.getByRole('button', { name: 'New project' }).click();
-  await page.getByRole('button', { name: 'Start new' }).click();
   await expect(clips(page)).toHaveCount(0);
   await page.locator('input[type=file]').first().setInputFiles(mediaPath(name));
   await expect(clips(page)).toHaveCount(1);

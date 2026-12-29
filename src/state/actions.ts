@@ -1,5 +1,5 @@
 import { placeCues, setCueText, setCueTime, usedRanges, wordsToCues } from '../core/captions.ts';
-import { commit, redo, seal, undo, type History } from '../core/history.ts';
+import { commit, redo, seal, startHistory, undo, type History } from '../core/history.ts';
 import { checkFile } from '../core/limits.ts';
 import {
   changeClip, clipAt, deleteClip, duplicateClip, moveClip, sourceFrameAt, splitAt, timelineLength, trimClip,
@@ -12,7 +12,11 @@ import { describeMedia, MediaError } from '../engine/media.ts';
 import { Player } from '../engine/player.ts';
 import type { AnalyseReply, AnalyseRequest } from '../workers/analyse.worker.ts';
 import type { CaptionReply, CaptionRequest } from '../workers/caption.worker.ts';
-import { freeSpace, loadMedia, loadProject, saveMedia, saveProject, sweepMedia } from './storage.ts';
+import {
+  freeSpace, listLibrary, loadMedia, loadProject, readFromLibrary, removeFromLibrary, saveMedia, saveProject, saveToLibrary, sweepMedia,
+  type SavedProject,
+} from './storage.ts';
+import { packProject, PROJECT_FILE, safeName, unpackProject } from './projectFiles.ts';
 import { emptyProject, getLength, getProject, notify, useEditor } from './store.ts';
 
 const newId = () => crypto.randomUUID();
@@ -353,6 +357,10 @@ async function store(asset: MediaAsset, file: Blob) {
 
 export async function importFiles(list: Iterable<File>) {
   for (const file of list) {
+    if (file.name.toLowerCase().endsWith(PROJECT_FILE)) {
+      await openProjectFile(file);
+      continue;
+    }
     try {
       const details = await describeMedia(file);
       const verdict = checkFile(details, await freeSpace());
@@ -395,42 +403,178 @@ export async function importFiles(list: Iterable<File>) {
 
 // ---- Opening projects ----
 
-function open(project: Project) {
-  set({ history: { past: [], present: project, future: [], tag: null }, playhead: 0, selection: null, zoom: null });
-  player.setProject(project);
+/** The open project as it was when it opened, to tell whether it has been changed since. */
+let opened: { project: Project; savedAt: number } | null = null;
+
+function open(project: Project, savedAt = Date.now()) {
+  cancelCaptions();
+  // Projects from before several could be kept have no id yet.
+  const present = { ...project, id: project.id ?? newId() };
+  opened = { project: present, savedAt };
+  // A video still being saved is kept at hand, in case its project is opened again before that is done.
+  for (const id of files.keys()) if (!present.assets[id] && !(id in get().copying)) files.delete(id);
+  set(({ visuals }) => ({
+    history: startHistory(present), playhead: 0, selection: null, zoom: null,
+    visuals: Object.fromEntries(Object.entries(visuals).filter(([id]) => present.assets[id])),
+  }));
+  player.setProject(present);
   player.seek(0);
-  persist(project);
-  void sweepMedia(new Set(Object.keys(project.assets)));
+  persist(present);
+  void tidy();
 }
 
-export async function openSample() {
+/** Deletes videos that no project needs: not the open one, not its undo steps, not any saved one. */
+const tidy = () =>
+  sweepMedia(async () => {
+    const { entries, complete } = await listLibrary();
+    if (!complete) return null;
+    const { past, present, future } = get().history;
+    return new Set([...past, present, ...future, ...entries.map((entry) => entry.project)].flatMap((project) => Object.keys(project.assets)));
+  }).catch((error) => console.error(error));
+
+const isBlank = (project: Project) => !Object.keys(project.assets).length && !project.titles?.length;
+
+/** A small picture of the first clip, for the list of projects. */
+function drawCover(): string | undefined {
+  const { clips } = getProject();
+  if (!clips[0]) return;
+  const visuals = get().visuals[clips[0].assetId];
+  // Someone may leave before the first thumbnail is made, and then the preview will do.
+  const picture = visuals?.thumbs[Math.round(clips[0].in / visuals.step)] ?? visuals?.thumbs.find(Boolean) ?? previewCanvas;
+  const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 });
+  const scale = Math.max(canvas.width / picture.width, canvas.height / picture.height);
+  const [width, height] = [picture.width * scale, picture.height * scale];
+  const g = canvas.getContext('2d')!;
+  g.drawImage(picture, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  const drawn = g.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] !== 0;
+  return drawn ? canvas.toDataURL('image/webp', 0.8) : undefined;
+}
+
+/** The open project, ready to be put away. The untouched sample and an empty project are not worth keeping. */
+export function describeOpen(): SavedProject | null {
+  const project = getProject();
+  if (project.sample || isBlank(project)) return null;
+  const savedAt = opened?.project === project ? opened.savedAt : Date.now();
+  return { project: { ...project, id: project.id! }, savedAt, cover: drawCover() };
+}
+
+let changing = false;
+
+/** Puts the open project away safely before `next` opens another. If it cannot be saved, it stays open. */
+async function change(next: () => void | Promise<void>, problem: string) {
+  if (changing) return;
+  changing = true;
+  try {
+    pause();
+    const current = describeOpen();
+    if (current) await saveToLibrary(current);
+    await next();
+  } catch (error) {
+    console.error(error);
+    notify(problem, 'error');
+  } finally {
+    changing = false;
+  }
+}
+
+/** Opens a project whose videos are already stored here. */
+async function restore({ project, savedAt }: Pick<SavedProject, 'savedAt'> & { project: Project }) {
+  const lost: string[] = [];
+  await Promise.all(
+    Object.values(project.assets).map(async (asset) => {
+      // A video that another project shares, or that is still being saved, is already at hand.
+      const file = files.get(asset.id) ?? (await loadMedia(asset.id));
+      if (file) useFile(asset, file);
+      else lost.push(asset.id);
+    }),
+  );
+  if (lost.length) {
+    const names = lost.map((id) => `“${project.assets[id]!.name}”`).join(', ');
+    notify(`${names} had not finished saving before the page closed, so it was removed. Please add it again.`, 'error');
+    for (const id of lost) delete project.assets[id];
+    project.clips = project.clips.filter((clip) => !lost.includes(clip.assetId));
+    project.cues = project.cues.filter((cue) => !lost.includes(cue.assetId));
+    if (project.music && lost.includes(project.music.assetId)) delete project.music;
+  }
+  open(project, savedAt);
+}
+
+export const openProject = (id: string) =>
+  change(async () => restore(await readFromLibrary(id)), 'That project could not be opened. The one you had open is unchanged.');
+
+/** Downloads a project and its videos as one file, to keep or to open on another computer. */
+export async function downloadProject(project: Project, onProgress: (fraction: number) => void) {
+  try {
+    const { file, missing } = await packProject(project, files, onProgress);
+    if (missing.length) notify(`${missing.map((name) => `“${name}”`).join(', ')} is no longer on this device, so it is not in the file.`, 'error');
+    const url = URL.createObjectURL(file);
+    Object.assign(document.createElement('a'), { href: url, download: safeName(project.name) + PROJECT_FILE }).click();
+    // Long enough for a large file to be written out.
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+  } catch (error) {
+    console.error(error);
+    notify(error instanceof RangeError ? 'A project file can hold up to 4 GB. Remove a long video and try again.' : 'The project file could not be made.', 'error');
+  }
+}
+
+export async function openProjectFile(file: File) {
+  try {
+    // The videos are copied, and an export needs room too.
+    if (file.size * 1.5 > (await freeSpace())) throw new MediaError('There is not enough free disk space for its videos.');
+    const { project, videos } = await unpackProject(file, newId);
+    await change(() => {
+      for (const [id, video] of videos) useFile(project.assets[id]!, video);
+      open(project);
+      void navigator.storage.persist?.();
+      for (const [id, video] of videos) void store(project.assets[id]!, video);
+    }, 'The project file was not opened, because the open project could not be saved first.');
+  } catch (error) {
+    console.error(error);
+    notify(`“${file.name}” could not be opened. ${error instanceof MediaError ? error.message : 'It may be damaged.'}`, 'error');
+  }
+}
+
+/** Copies share their videos, so a copy takes almost no space. */
+export async function duplicateProject({ project, cover }: SavedProject) {
+  const name = `${project.name.slice(0, 75)} copy`;
+  await saveToLibrary({ project: { ...project, id: newId(), name }, savedAt: Date.now(), cover });
+}
+
+export async function deleteProject(id: string) {
+  if (getProject().id === id) open(emptyProject());
+  await removeFromLibrary(id);
+  await tidy();
+}
+
+export const openSample = () => change(loadSample, 'The sample could not be loaded. Check your connection.');
+
+async function loadSample() {
   const base = `${import.meta.env.BASE_URL}sample/`;
   const sample = (await (await fetch(`${base}project.json`)).json()) as Project;
   // Fresh ids, so opening the sample twice cannot mix up stored files.
   const ids = new Map(Object.keys(sample.assets).map((id) => [id, newId()]));
   const project: Project = {
     ...sample,
+    id: newId(),
     sample: true,
     assets: Object.fromEntries(Object.values(sample.assets).map((a) => [ids.get(a.id)!, { ...a, id: ids.get(a.id)! }])),
     clips: sample.clips.map((clip) => ({ ...clip, assetId: ids.get(clip.assetId)! })),
     cues: sample.cues.map((cue) => ({ ...cue, assetId: ids.get(cue.assetId)! })),
     ...(sample.music && { music: { ...sample.music, assetId: ids.get(sample.music.assetId)! } }),
   };
-  await Promise.all(
+  const loaded = await Promise.all(
     Object.values(project.assets).map(async (asset) => {
       const response = await fetch(base + asset.name);
       if (!response.ok) throw new Error(`Sample file ${asset.name}: ${response.status}`);
-      const file = await response.blob();
-      useFile(asset, file);
-      void store(asset, file);
+      return [asset, await response.blob()] as const;
     }),
   );
+  for (const [asset, file] of loaded) useFile(asset, file);
   open(project);
+  for (const [asset, file] of loaded) void store(asset, file);
 }
 
-export function newProject() {
-  open(emptyProject());
-}
+export const newProject = () => change(() => open(emptyProject()), 'A new project could not be started, because the open one could not be saved first.');
 
 export async function start() {
   player = new Player(previewCanvas, {
@@ -440,27 +584,11 @@ export async function start() {
   });
   const saved = loadProject();
   if (!saved) {
-    await openSample().catch((error) => {
+    await loadSample().catch((error) => {
       console.error(error);
       notify('The sample project could not be loaded. You can still add your own video.', 'error');
     });
     return;
   }
-  const lost: string[] = [];
-  await Promise.all(
-    Object.values(saved.assets).map(async (asset) => {
-      const file = await loadMedia(asset.id);
-      if (file) useFile(asset, file);
-      else lost.push(asset.id);
-    }),
-  );
-  if (lost.length) {
-    const names = lost.map((id) => `“${saved.assets[id]!.name}”`).join(', ');
-    notify(`${names} had not finished saving before the page closed, so it was removed. Please add it again.`, 'error');
-    for (const id of lost) delete saved.assets[id];
-    saved.clips = saved.clips.filter((clip) => !lost.includes(clip.assetId));
-    saved.cues = saved.cues.filter((cue) => !lost.includes(cue.assetId));
-    if (saved.music && lost.includes(saved.music.assetId)) delete saved.music;
-  }
-  open(saved);
+  await restore({ project: saved, savedAt: Date.now() });
 }

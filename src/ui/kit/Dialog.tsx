@@ -6,10 +6,12 @@ interface DialogProps {
   children: ReactNode;
   /** A picture side by side with the content, over the glow. Makes the dialog wide. */
   art?: ReactNode;
+  /** 'l' gives a grid of things room. */
+  size?: 'l';
 }
 
 /** Always modal. Escape calls `onClose`; nothing closes it by accident. */
-export function Dialog({ title, onClose, children, art }: DialogProps) {
+export function Dialog({ title, onClose, children, art, size }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => ref.current!.showModal(), []);
   return (
@@ -17,6 +19,7 @@ export function Dialog({ title, onClose, children, art }: DialogProps) {
       ref={ref}
       className="dialog"
       aria-label={title}
+      data-size={size}
       data-wide={art !== undefined || undefined}
       onCancel={(event) => {
         event.preventDefault();

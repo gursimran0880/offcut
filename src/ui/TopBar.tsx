@@ -1,6 +1,6 @@
 import { finishEdit, redoEdit, setProjectField, undoEdit } from '../state/actions.ts';
 import { useEditor, useProject } from '../state/store.ts';
-import { Check, Device, Export, Redo, Undo, Warning } from './icons.tsx';
+import { Check, Device, Export, Folder, Redo, Undo, Warning } from './icons.tsx';
 import { Button, IconButton } from './kit/index.ts';
 import { Logo } from './Logo.tsx';
 
@@ -13,6 +13,9 @@ export function TopBar() {
     <header className="topbar">
       <div className="brand">
         <Logo size={26} />
+        <Button variant="ghost" icon={Folder} onClick={() => useEditor.setState({ dialog: 'projects' })}>
+          Projects
+        </Button>
       </div>
       <div className="history">
         <IconButton label="Undo" icon={Undo} shortcut="Ctrl + Z" disabled={!canUndo} onClick={undoEdit} />

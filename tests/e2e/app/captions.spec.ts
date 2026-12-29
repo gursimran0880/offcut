@@ -37,7 +37,6 @@ test('long pauses do not lose, repeat or misplace captions', async ({ page }) =>
   await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: 'New project' }).click();
-  await page.getByRole('button', { name: 'Start new' }).click();
   await page.locator('input[type=file]').first().setInputFiles(mediaPath('pauses.mp4'));
   await expect(page.locator('.clip')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Captions' }).click();

@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { formatBytes } from '../core/limits.ts';
 import { shortTime } from '../core/time.ts';
 import type { MediaAsset } from '../core/types.ts';
 import { addToTimeline, importFiles, newProject, openSample, removeAsset } from '../state/actions.ts';
-import { getProject, notify, useEditor, useProject } from '../state/store.ts';
-import { ConfirmDialog } from './Dialogs.tsx';
+import { useEditor, useProject } from '../state/store.ts';
 import { Audio, Media, Plus, Trash } from './icons.tsx';
 import { Button, EmptyState, IconButton, type ControlSize } from './kit/index.ts';
 import { Still } from './Still.tsx';
@@ -32,44 +31,8 @@ export function AddVideoButton({ size, wide }: { size?: ControlSize; wide?: bool
   );
 }
 
-const loadSample = () => void openSample().catch(() => notify('The sample could not be loaded. Check your connection.', 'error'));
-
-const REPLACE = {
-  new: { title: 'Start a new project?', action: 'Start new', run: newProject },
-  sample: { title: 'Open the sample project?', action: 'Open sample', run: loadSample },
-};
-
-function ReplaceDialog({ kind, onClose }: { kind: keyof typeof REPLACE; onClose(): void }) {
-  const { title, action, run } = REPLACE[kind];
-  return (
-    <ConfirmDialog
-      title={title}
-      body="This replaces the project you have open and removes its videos from this browser. Your original files are not touched. This can’t be undone."
-      action={action}
-      onClose={(yes) => {
-        onClose();
-        if (yes) run();
-      }}
-    />
-  );
-}
-
-/** Asks first, unless there is nothing to lose. */
-export function OpenSampleButton() {
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <Button size="l" onClick={() => (Object.keys(getProject().assets).length ? setAsking(true) : loadSample())}>
-        Open the sample
-      </Button>
-      {asking && <ReplaceDialog kind="sample" onClose={() => setAsking(false)} />}
-    </>
-  );
-}
-
 export function MediaPanel() {
   const assets = useProject((p) => p.assets);
-  const [replacing, setReplacing] = useState<keyof typeof REPLACE | null>(null);
   const list = Object.values(assets);
   return (
     <div className="panel-body">
@@ -86,14 +49,13 @@ export function MediaPanel() {
         </EmptyState>
       )}
       <footer className="panel-footer">
-        <Button variant="ghost" size="s" onClick={() => setReplacing('new')}>
+        <Button variant="ghost" size="s" onClick={() => void newProject()}>
           New project
         </Button>
-        <Button variant="ghost" size="s" onClick={() => setReplacing('sample')}>
+        <Button variant="ghost" size="s" onClick={() => void openSample()}>
           Open the sample
         </Button>
       </footer>
-      {replacing && <ReplaceDialog kind={replacing} onClose={() => setReplacing(null)} />}
     </div>
   );
 }

@@ -4,11 +4,11 @@ import { timelineLength } from '../core/timeline.ts';
 import { titlesAt } from '../core/titles.ts';
 import { timecode } from '../core/time.ts';
 import type { Aspect, Fit } from '../core/types.ts';
-import { finishEdit, previewCanvas, resizePreview, seek, setProjectField, setTitle, togglePlay } from '../state/actions.ts';
+import { finishEdit, openSample, previewCanvas, resizePreview, seek, setProjectField, setTitle, togglePlay } from '../state/actions.ts';
 import { getLength, getProject, useEditor, useProject } from '../state/store.ts';
 import { Captions, End, Export, Media, Pause, Play, Start } from './icons.tsx';
-import { IconButton, Segmented, type SegmentedOption } from './kit/index.ts';
-import { AddVideoButton, OpenSampleButton } from './MediaPanel.tsx';
+import { Button, IconButton, Segmented, type SegmentedOption } from './kit/index.ts';
+import { AddVideoButton } from './MediaPanel.tsx';
 
 const shape = (w: number, h: number) => () => (
   <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
@@ -112,7 +112,9 @@ function StartScreen() {
         <p>It stays on your computer. Nothing is uploaded.</p>
         <div className="start-actions">
           <AddVideoButton size="l" />
-          <OpenSampleButton />
+          <Button size="l" onClick={() => void openSample()}>
+            Open the sample
+          </Button>
         </div>
       </div>
       <ul className="pills">

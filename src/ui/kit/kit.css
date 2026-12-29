@@ -147,6 +147,7 @@
 .dialog::backdrop { background: rgb(5 8 6 / 0.72); }
 .dialog[data-wide] { width: min(860px, calc(100vw - 32px)); }
 .dialog[data-wide][open] { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.dialog[data-size='l'] { width: min(880px, calc(100vw - 32px)); }
 .dialog-art { display: grid; place-items: center; min-height: 380px; padding: var(--space-5); }
 .dialog-main { display: flex; flex-direction: column; padding: var(--space-5); min-width: 0; }
 .dialog h2 { margin-bottom: var(--space-4); font-size: var(--size-xl); font-weight: 550; line-height: 1.2; letter-spacing: -0.01em; }

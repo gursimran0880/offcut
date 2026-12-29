@@ -128,6 +128,8 @@ export interface Music {
 
 export interface Project {
   version: 1;
+  /** Missing only in projects saved before several could be kept. */
+  id?: string;
   /** The untouched sample. Any edit clears this, and adding a video replaces it. */
   sample?: boolean;
   name: string;

@@ -41,4 +41,5 @@ export const FlipX = icon(<path d="M10 3v14M7.5 6L3 14.5h4.5zM12.5 6l4.5 8.5h-4.
 export const FlipY = icon(<path d="M3 10h14M6 7.5L14.5 3v4.5zM6 12.5l8.5 4.5v-4.5z" />);
 export const Warning = icon(<path d="M10 3.5l7.2 12.5H2.8zM10 8.5v3.5M10 14h.01" />);
 export const Device = icon(<path d="M4.5 4.5h11a1 1 0 011 1V13h-13V5.5a1 1 0 011-1zM2 15.5h16" />);
+export const Folder = icon(<path d="M4 4.5h3.6l1.7 2H16A1.5 1.5 0 0117.5 8v6.5A1.5 1.5 0 0116 16H4a1.5 1.5 0 01-1.5-1.5V6A1.5 1.5 0 014 4.5z" />);
 export const Export = icon(<path d="M10 12.5V3.5M6.5 6.8L10 3.3l3.5 3.5M4 12v3a1.5 1.5 0 001.5 1.5h9A1.5 1.5 0 0016 15v-3" />);

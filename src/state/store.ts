@@ -41,12 +41,13 @@ export interface EditorState {
   captionJob: CaptionJob | null;
   question: FileQuestion | null;
   notices: Notice[];
-  dialog: 'export' | 'shortcuts' | null;
+  dialog: 'export' | 'shortcuts' | 'projects' | null;
   panel: 'media' | 'captions' | 'text' | 'audio' | 'filters';
 }
 
-export const emptyProject = (): Project => ({
+export const emptyProject = (): Project & { id: string } => ({
   version: 1,
+  id: crypto.randomUUID(),
   name: 'Untitled',
   assets: {},
   clips: [],

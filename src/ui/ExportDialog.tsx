@@ -6,6 +6,7 @@ import { timelineLength } from '../core/timeline.ts';
 import { FPS } from '../core/types.ts';
 import { removeOutput, startExport, type ExportJob } from '../engine/exportJob.ts';
 import { filesInUse, pause, previewCanvas } from '../state/actions.ts';
+import { safeName } from '../state/projectFiles.ts';
 import { freeSpace } from '../state/storage.ts';
 import { getProject, useEditor } from '../state/store.ts';
 import { Button, Details, Dialog, DialogActions } from './kit/index.ts';
@@ -16,7 +17,7 @@ type State =
   | { step: 'done'; url: string; name: string; size: number; seconds: number }
   | { step: 'failed'; message: string };
 
-const fileName = (name: string) => `${name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'offcut'}.mp4`;
+const fileName = (name: string) => `${safeName(name)}.mp4`;
 
 export function ExportDialog() {
   const [project] = useState(getProject);

@@ -8,6 +8,7 @@ import { Close, Warning } from './icons.tsx';
 import { Inspector } from './Inspector.tsx';
 import { IconButton } from './kit/index.ts';
 import { Panel, Rail } from './panels.tsx';
+import { ProjectsDialog } from './ProjectsDialog.tsx';
 import { useShortcuts } from './shortcuts.ts';
 import { Stage } from './Stage.tsx';
 import { Timeline } from './Timeline.tsx';
@@ -57,6 +58,7 @@ export function App({ untested, loading }: { untested: boolean; loading: Promise
       )}
       {dialog === 'export' && <ExportDialog />}
       {dialog === 'shortcuts' && <ShortcutsDialog />}
+      {dialog === 'projects' && <ProjectsDialog />}
       {question && <FileQuestionDialog question={question} />}
       <div className="notices" role="status">
         {saveFailed && (
