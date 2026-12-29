@@ -126,7 +126,7 @@ Flash times are only known to the nearest frame, so these figures show agreement
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) and [ONNX Runtime](https://onnxruntime.ai) (MIT) run the speech model.
 - [Whisper tiny.en](https://huggingface.co/openai/whisper-tiny.en) by OpenAI (Apache-2.0), [converted by the ONNX community](https://huggingface.co/onnx-community/whisper-tiny.en_timestamped).
 - [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (SIL Open Font License).
-- Sample pictures are drawn by the code in `tools/scenes.js`. The sample sound is from President John F. Kennedy's address at Rice University, 12 September 1962, [marked public domain](https://commons.wikimedia.org/wiki/File:Jfk_rice_university_we_choose_to_go_to_the_moon.ogg), from the John F. Kennedy Presidential Library and Museum.
+- Sample footage courtesy of NASA: [Artemis I launch](https://images.nasa.gov/details/KSC-20221116-MH-NAS01-0001-Artemis_I_Launch_Engineering_Views_Tracking_LC_39B-3319023), [4K Earth Views](https://images.nasa.gov/details/jsc2021m000138_4K_Earth_Views_Extended_Cut_for_Earth_Day_%202021_210422-4KMP4) and [Apollo 11 moonwalk](https://images.nasa.gov/details/Apollo_11_moonwalk_montage_720p). The clips were cropped and given new sound. NASA does not endorse Offcut. The sample sound is from President John F. Kennedy's address at Rice University, 12 September 1962, [marked public domain](https://commons.wikimedia.org/wiki/File:Jfk_rice_university_we_choose_to_go_to_the_moon.ogg), from the John F. Kennedy Presidential Library and Museum.
 - FFmpeg checks the exports during testing. It is not part of the app.
 
 Offcut's own code is under the [MIT License](LICENSE).

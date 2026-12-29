@@ -57,7 +57,7 @@ export default async function setup() {
   // The sample's public-domain speech, with six seconds of silence between its parts.
   const pauses = mediaPath('pauses.mp4');
   if (!existsSync(pauses)) {
-    const parts = [['launch', 1, 9.6], ['voyage', 0.5, 7.95], ['landing', 0.5, 10.9]] as const;
+    const parts = [['launch', 1, 9.6], ['earth', 0.5, 7.95], ['moonwalk', 0.5, 10.9]] as const;
     const trims = parts.map(([, start, end], i) => `[${i + 1}:a]atrim=${start}:${end},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=6[a${i}];`);
     await ffmpeg([
       '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=30:d=60', ...parts.flatMap(([name]) => ['-i', `public/sample/${name}.mp4`]),
