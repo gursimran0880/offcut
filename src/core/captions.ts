@@ -10,6 +10,7 @@ export interface PlacedCue {
   text: string;
   /** Timeline frame that source time zero maps to; turns a drag back into source time. */
   origin: number;
+  speed: number;
 }
 
 /** Shorter leftovers of a trimmed caption would only flash on screen. */
@@ -19,7 +20,9 @@ const MIN_FRAMES = 4;
 export function placeCues(clips: readonly Clip[], cues: readonly Cue[]): PlacedCue[] {
   const placed: PlacedCue[] = [];
   for (const segment of toSegments(clips)) {
-    const origin = segment.at - segment.in;
+    const speed = segment.speed ?? 1;
+    const origin = segment.at - segment.in / speed;
+    const onTimeline = (source: number) => Math.round(source / speed + origin);
     for (const cue of cues) {
       if (cue.assetId !== segment.assetId) continue;
       const start = Math.round(cue.start * FPS);
@@ -30,7 +33,7 @@ export function placeCues(clips: readonly Clip[], cues: readonly Cue[]): PlacedC
       const cut = from > start || to < end;
       const text = cut && cue.words ? wordsBetween(cue.words, from / FPS, to / FPS) : cue.text;
       if (!text) continue;
-      placed.push({ key: `${cue.id}@${segment.at}`, cue, from: from + origin, to: to + origin, text, origin });
+      placed.push({ key: `${cue.id}@${segment.at}`, cue, from: onTimeline(from), to: onTimeline(to), text, origin, speed });
     }
   }
   return placed.sort((a, b) => a.from - b.from);
@@ -42,8 +45,22 @@ const wordsBetween = (words: readonly CueWord[], start: number, end: number) =>
     .map((word) => word.text)
     .join(' ');
 
-export const cueTextAt = (placed: readonly PlacedCue[], frame: number) =>
-  placed.findLast((cue) => frame >= cue.from && frame < cue.to)?.text ?? null;
+export const cueAt = (placed: readonly PlacedCue[], frame: number) =>
+  placed.findLast((cue) => frame >= cue.from && frame < cue.to) ?? null;
+
+export const cueTextAt = (placed: readonly PlacedCue[], frame: number) => cueAt(placed, frame)?.text ?? null;
+
+/** Position of the word being spoken, or -1 when the wording was changed by hand. */
+export function spokenWord({ cue, text, origin, speed }: PlacedCue, frame: number): number {
+  if (!cue.words) return -1;
+  const seconds = ((frame - origin) * speed) / FPS;
+  // A trimmed caption shows only some of its words, so count from the first one still shown.
+  const shown = text.split(' ').length;
+  const all = cue.words.flatMap((word) => word.text.split(' ').map(() => word));
+  const skipped = shown === all.length ? 0 : all.findIndex((_, i) => all.slice(i, i + shown).map((w) => w.text).join(' ') === text);
+  if (skipped < 0) return -1;
+  return Math.max(0, all.slice(skipped, skipped + shown).findLastIndex((word) => word.start <= seconds));
+}
 
 const MAX_CHARS = 38;
 const MAX_SECONDS = 3.5;

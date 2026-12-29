@@ -16,6 +16,29 @@ export interface MediaAsset {
   width: number;
   height: number;
   hasAudio: boolean;
+  /** Music and other sound files have no picture. Missing means video. */
+  kind?: 'audio';
+}
+
+export type LookPreset = 'glow' | 'forest' | 'film' | 'mono' | 'cool' | 'vivid';
+
+/** Colour changes, each from -100 to 100. Missing means untouched. */
+export interface Look {
+  preset?: LookPreset;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  warmth?: number;
+}
+
+/** How the picture is turned and placed. Offsets are shares of the frame, so they suit every shape. */
+export interface Placement {
+  rotate?: 90 | 180 | 270;
+  flipX?: boolean;
+  flipY?: boolean;
+  scale?: number;
+  x?: number;
+  y?: number;
 }
 
 /** A piece of an asset on the timeline: source frames [in, out). */
@@ -24,6 +47,15 @@ export interface Clip {
   assetId: string;
   in: number;
   out: number;
+  /** 2 plays twice as fast. Missing means 1. */
+  speed?: number;
+  /** 0 is muted, 2 is twice as loud. Missing means 1. */
+  volume?: number;
+  /** Timeline frames spent fading picture and sound from and to nothing. */
+  fadeIn?: number;
+  fadeOut?: number;
+  look?: Look;
+  placement?: Placement;
 }
 
 export interface CueWord {
@@ -47,13 +79,51 @@ export interface Cue {
 }
 
 export type Aspect = 'landscape' | 'square' | 'vertical';
-export type Fit = 'contain' | 'cover';
+/** 'blur' shows the whole picture over a blurred copy of itself. */
+export type Fit = 'contain' | 'cover' | 'blur';
 export type CaptionPosition = 'top' | 'middle' | 'bottom';
 
+/** 'highlight' colours each word as it is spoken. */
+export type CaptionPreset = 'outline' | 'box' | 'highlight';
+
 export interface CaptionStyle {
+  /** Missing means 'outline'. */
+  preset?: CaptionPreset;
   visible: boolean;
   position: CaptionPosition;
   size: number;
+}
+
+export type TitleStyle = 'plain' | 'bold' | 'box' | 'lower';
+
+/** Text placed on the timeline itself, in timeline frames [from, to). */
+export interface Title {
+  id: string;
+  text: string;
+  from: number;
+  to: number;
+  style: TitleStyle;
+  /** Letter height when the short side of the video is 1080. */
+  size: number;
+  color: string;
+  /** Centre of the text, as shares of the frame. */
+  x: number;
+  y: number;
+}
+
+export interface Music {
+  assetId: string;
+  /** Timeline frame where the music starts. */
+  at: number;
+  /** Source frame it starts from. */
+  in: number;
+  volume: number;
+  /** Turns the music down while someone speaks. */
+  duck: boolean;
+  /** Starts again from the beginning when it runs out. */
+  loop: boolean;
+  fadeIn: number;
+  fadeOut: number;
 }
 
 export interface Project {
@@ -67,4 +137,6 @@ export interface Project {
   aspect: Aspect;
   fit: Fit;
   captionStyle: CaptionStyle;
+  titles?: Title[];
+  music?: Music;
 }

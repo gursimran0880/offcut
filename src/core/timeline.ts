@@ -2,7 +2,11 @@ import type { Clip, MediaAsset } from './types.ts';
 
 /** Clips play back to back, so a clip's position is the total length before it. */
 
-export const clipLength = (clip: Clip) => clip.out - clip.in;
+/** Length on the timeline, in frames. A faster clip is shorter. */
+export const clipLength = ({ in: start, out, speed = 1 }: Clip) => Math.max(1, Math.round((out - start) / speed));
+
+/** The source frame a clip shows after playing for `offset` timeline frames. */
+export const sourceFrameAt = (clip: Clip, offset: number) => clip.in + offset * (clip.speed ?? 1);
 
 export const timelineLength = (clips: readonly Clip[]) => clips.reduce((sum, clip) => sum + clipLength(clip), 0);
 
@@ -31,8 +35,12 @@ export function clipAt(clips: readonly Clip[], frame: number): PlacedClip | unde
 export function splitAt(clips: Clip[], frame: number, newId: string): Clip[] {
   const hit = clipAt(clips, frame);
   if (!hit || frame === hit.start) return clips;
-  const cut = hit.clip.in + (frame - hit.start);
-  return clips.toSpliced(hit.index, 1, { ...hit.clip, out: cut }, { ...hit.clip, id: newId, in: cut });
+  const cut = Math.round(sourceFrameAt(hit.clip, frame - hit.start));
+  if (cut <= hit.clip.in || cut >= hit.clip.out) return clips;
+  // Each fade stays at the end it belongs to, so the cut itself does not flash.
+  const { fadeOut: _, ...first } = hit.clip;
+  const { fadeIn: __, ...second } = hit.clip;
+  return clips.toSpliced(hit.index, 1, { ...first, out: cut }, { ...second, id: newId, in: cut });
 }
 
 export type Edge = 'in' | 'out';
@@ -63,6 +71,26 @@ export function moveClip(clips: Clip[], id: string, toIndex: number): Clip[] {
   const to = Math.min(Math.max(0, toIndex), clips.length - 1);
   if (from < 0 || from === to) return clips;
   return clips.toSpliced(from, 1).toSpliced(to, 0, clips[from]!);
+}
+
+/** Puts a copy right after the original. */
+export function duplicateClip(clips: Clip[], id: string, newId: string): Clip[] {
+  const index = clips.findIndex((clip) => clip.id === id);
+  return index < 0 ? clips : clips.toSpliced(index + 1, 0, { ...clips[index]!, id: newId });
+}
+
+export type ClipSettings = Omit<Clip, 'id' | 'assetId' | 'in' | 'out'>;
+
+/** Changes how a clip plays or looks. Setting a value to undefined returns it to normal. */
+export function changeClip(clips: Clip[], id: string, change: ClipSettings): Clip[] {
+  const index = clips.findIndex((clip) => clip.id === id);
+  const clip = clips[index];
+  if (!clip) return clips;
+  const keys = Object.keys(change) as (keyof ClipSettings)[];
+  if (keys.every((key) => clip[key] === change[key])) return clips;
+  const next: Clip = { ...clip, ...change };
+  for (const key of keys) if (next[key] === undefined) delete next[key];
+  return clips.with(index, next);
 }
 
 export function deleteClip(clips: Clip[], id: string): Clip[] {
