@@ -52,8 +52,8 @@ export default defineConfig({
         name: 'Offcut video editor',
         short_name: 'Offcut',
         description: 'Trim, split and caption short videos on your own computer.',
-        theme_color: '#131416',
-        background_color: '#131416',
+        theme_color: '#0B2D1B',
+        background_color: '#0B2D1B',
         display: 'standalone',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
