@@ -59,3 +59,23 @@ test('playback keeps real time and shows nearly every frame', async ({ page }) =
   expect(drawn.length).toBeGreaterThan(expected * (process.env.CI ? 0.4 : 0.8));
   expect(drawn.map((d) => d.frame)).toEqual(drawn.map((d) => d.frame).toSorted((a, b) => a - b));
 });
+
+test('playback keeps up with every effect switched on', async ({ page }) => {
+  await openHarness(page, ['a30.mp4', 'b2997.mp4', 'music.wav']);
+  const dressed = { look: { preset: 'film', brightness: 10 }, placement: { scale: 1.1, rotate: 180 }, fadeIn: 15, fadeOut: 15 } as const;
+  const project = edit([{ ...clip('0', 0, 8), ...dressed, speed: 2 }, { ...clip('1', 2, 6), ...dressed, volume: 0.7 }], {
+    fit: 'blur',
+    music: { assetId: '2', at: 0, in: 0, volume: 0.5, duck: true, loop: true, fadeIn: 15, fadeOut: 15 },
+    titles: [{ id: 't', text: 'A title', from: 0, to: 240, style: 'box', size: 100, color: '#d9a652', x: 0.5, y: 0.3 }],
+    cues: [{ id: 'c', assetId: '0', start: 0, end: 8, text: 'words lit one by one as they are spoken' }],
+    captionStyle: { visible: true, position: 'bottom', size: 64, preset: 'highlight' },
+  });
+  await page.evaluate((p) => window.harness.openPreview(p, 1280, 720), project);
+  const { log, drawn, errors } = await page.evaluate(() => window.harness.play(30, 5));
+  expect(errors).toEqual([]);
+  const [first, last] = [log[0]!, log.at(-1)!];
+  const speed = (last.frame - first.frame) / 30 / ((last.at - first.at) / 1000);
+  console.log(`all effects: speed ${speed.toFixed(3)}, drew ${drawn.length} of ${last.frame - first.frame} frames`);
+  expect(speed).toBeGreaterThan(0.95);
+  expect(drawn.length).toBeGreaterThan((last.frame - first.frame) * (process.env.CI ? 0.3 : 0.8));
+});

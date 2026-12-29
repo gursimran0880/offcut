@@ -27,6 +27,12 @@ export type PreviewReply =
 
 /** Decoded pictures hold scarce GPU memory, so only a few wait at a time. */
 const VIDEO_AHEAD = 8;
+/**
+ * Pictures needed before playback starts. A decoder can run out of memory for new pictures
+ * while we hold earlier ones, so waiting for the full number could wait forever.
+ */
+const VIDEO_TO_START = 4;
+const LONGEST_WAIT_MS = 1000;
 const AUDIO_AHEAD_FRAMES = 45;
 /** Further behind the sound than this, playback skips ahead instead of catching up. */
 const TOO_LATE = 15;
@@ -119,7 +125,8 @@ async function pumpVideo(current: Project, id: number, primed: () => void) {
         break;
       }
       queue.push(item);
-      if (queue.length >= VIDEO_AHEAD) primed();
+      if (queue.length === 1) setTimeout(primed, LONGEST_WAIT_MS);
+      if (queue.length >= VIDEO_TO_START) primed();
       while (run === id && queue.length >= VIDEO_AHEAD) await nextTick();
     }
     if (!skipped) break;
