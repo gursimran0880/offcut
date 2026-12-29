@@ -64,10 +64,13 @@ function handle(event: KeyboardEvent): boolean {
 export function useShortcuts() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // A control that used the key itself, such as arrows in a row of choices, has marked it.
+      if (event.defaultPrevented) return;
       const target = event.target as HTMLElement;
-      if (target.closest('textarea, select, dialog, input:not([type=checkbox])')) return;
+      if (target.closest('textarea, select, dialog, input:not([type=checkbox], [type=range])')) return;
+      if (target.matches('[type=range]') && /^(Arrow|Home|End|Page)/.test(event.key)) return;
       // Someone moving by keyboard expects Space to press the focused button.
-      if (event.key === ' ' && target.matches('button:focus-visible, input')) return;
+      if (event.key === ' ' && target.matches('button:focus-visible, [type=checkbox]')) return;
       if (handle(event)) event.preventDefault();
     };
     // After a mouse click, a button would keep the focus and swallow Space. Keyboard clicks have no detail.
