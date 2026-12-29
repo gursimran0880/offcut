@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { placeCues, type PlacedCue } from '../core/captions.ts';
 import { formatBytes } from '../core/limits.ts';
 import { timecode } from '../core/time.ts';
@@ -6,69 +6,101 @@ import type { CaptionPosition } from '../core/types.ts';
 import {
   addCueAtPlayhead, cancelCaptions, editCueText, finishEdit, generateCaptions, removeCue, seek, setCaptionStyle,
 } from '../state/actions.ts';
-import { useEditor, useProject } from '../state/store.ts';
-import { Trash } from './icons.tsx';
+import { useEditor, useProject, type CaptionJob } from '../state/store.ts';
+import { Captions, Plus, Trash } from './icons.tsx';
+import { Button, EmptyState, Field, IconButton, Segmented, Slider, Switch, Tabs, type SegmentedOption, type TabItem } from './kit/index.ts';
+
+const POSITIONS: readonly SegmentedOption<CaptionPosition>[] = [
+  { value: 'top', label: 'Top' },
+  { value: 'middle', label: 'Middle' },
+  { value: 'bottom', label: 'Bottom' },
+];
+
+const VIEWS: readonly TabItem<'list' | 'style'>[] = [
+  { value: 'list', label: 'List' },
+  { value: 'style', label: 'Style' },
+];
 
 export function CaptionPanel() {
   const clips = useProject((p) => p.clips);
   const cues = useProject((p) => p.cues);
-  const style = useProject((p) => p.captionStyle);
+  const job = useEditor((s) => s.captionJob);
+  const [view, setView] = useState<'list' | 'style'>('list');
   const placed = useMemo(() => placeCues(clips, cues), [clips, cues]);
+  const addButton = (
+    <Button wide icon={Plus} hint="Add a caption at the playhead" shortcut="C" disabled={!clips.length} onClick={addCueAtPlayhead}>
+      Add a caption
+    </Button>
+  );
+  if (!placed.length) {
+    return (
+      <div className="panel-body">
+        {job ? <Progress job={job} /> : <FirstCaptions disabled={!clips.length} />}
+        {addButton}
+      </div>
+    );
+  }
   return (
     <div className="panel-body">
-      <Generate hasCues={placed.length > 0} disabled={!clips.length} />
-      {placed.length > 0 && (
-        <div className="caption-style">
-          <label className="check">
-            <input type="checkbox" checked={style.visible} onChange={(e) => setCaptionStyle({ visible: e.target.checked })} />
-            Show in video
-          </label>
-          <label>
-            Position
-            <select value={style.position} onChange={(e) => setCaptionStyle({ position: e.target.value as CaptionPosition })}>
-              <option value="top">Top</option>
-              <option value="middle">Middle</option>
-              <option value="bottom">Bottom</option>
-            </select>
-          </label>
-          <label>
-            Size
-            <input type="range" min="36" max="110" value={style.size} onChange={(e) => setCaptionStyle({ size: +e.target.value })} onPointerUp={finishEdit} onBlur={finishEdit} />
-          </label>
+      <Tabs label="Caption views" value={view} items={VIEWS} controls="caption-view" onChange={setView} />
+      {job && <Progress job={job} />}
+      <div id="caption-view" className="caption-view" role="tabpanel" aria-label={view === 'list' ? 'List' : 'Style'}>
+        {view === 'style' ? (
+          <Style />
+        ) : (
+          <ol className="cues">
+            {placed.map((cue) => (
+              <CueRow key={cue.key} placed={cue} />
+            ))}
+          </ol>
+        )}
+      </div>
+      {view === 'list' && (
+        <div className="panel-end">
+          {addButton}
+          {!job && (
+            <Button wide variant="ghost" hint="This replaces the captions on your timeline. You can undo it." onClick={generateCaptions}>
+              Generate captions again
+            </Button>
+          )}
         </div>
       )}
-      <ol className="cues">
-        {placed.map((cue) => (
-          <CueRow key={cue.key} placed={cue} />
-        ))}
-      </ol>
-      <button className="quiet" disabled={!clips.length} onClick={addCueAtPlayhead}>
-        Add a caption at the playhead
-      </button>
     </div>
   );
 }
 
-function Generate({ hasCues, disabled }: { hasCues: boolean; disabled: boolean }) {
-  const job = useEditor((s) => s.captionJob);
-  if (!job) {
-    return (
-      <div className="generate">
-        <button className={hasCues ? 'quiet' : 'primary'} disabled={disabled} onClick={generateCaptions}>
-          {hasCues ? 'Generate captions again' : 'Generate captions'}
-        </button>
-        <p className="hint">
-          {hasCues
-            ? 'This replaces the captions on your timeline. You can undo it.'
-            : 'English speech only. The first time, this downloads about 60 MB: a speech model and the code to run it. Both then stay on your device.'}
-        </p>
-      </div>
-    );
-  }
+function Style() {
+  const style = useProject((p) => p.captionStyle);
+  return (
+    <div className="controls">
+      <Switch label="Show in video" checked={style.visible} onChange={(visible) => setCaptionStyle({ visible })} />
+      <Field label="Position" inline group>
+        <Segmented label="Position" value={style.position} options={POSITIONS} onChange={(position) => setCaptionStyle({ position })} />
+      </Field>
+      <Slider label="Size" min={36} max={110} initial={64} value={style.size} onChange={(size) => setCaptionStyle({ size })} onCommit={finishEdit} />
+    </div>
+  );
+}
+
+const FirstCaptions = ({ disabled }: { disabled: boolean }) => (
+  <EmptyState
+    title="No captions yet"
+    icon={Captions}
+    action={
+      <Button variant="primary" disabled={disabled} onClick={generateCaptions}>
+        Generate captions
+      </Button>
+    }
+  >
+    English speech only. The first time, this downloads about 60 MB: a speech model and the code to run it. Both then stay on your device.
+  </EmptyState>
+);
+
+function Progress({ job }: { job: CaptionJob }) {
   const model = job.stage === 'model';
   const value = model ? (job.total ? job.loaded / job.total : undefined) : job.fraction || undefined;
   return (
-    <div className="generate" role="status">
+    <div className="working" role="status">
       <div className="row">
         <span>{model ? 'Getting the speech model' : 'Listening to your video'}</span>
         <span className="dim">
@@ -76,9 +108,9 @@ function Generate({ hasCues, disabled }: { hasCues: boolean; disabled: boolean }
         </span>
       </div>
       <progress value={value} aria-label={model ? 'Model download' : 'Transcription'} />
-      <button className="quiet" onClick={cancelCaptions}>
+      <Button size="s" onClick={cancelCaptions}>
         Cancel
-      </button>
+      </Button>
     </div>
   );
 }
@@ -93,7 +125,7 @@ function CueRow({ placed }: { placed: PlacedCue }) {
   }, [selected, active]);
   return (
     <li ref={row} className="cue" data-selected={selected} data-active={active}>
-      <button className="cue-time" title="Go to this caption" onClick={() => seek(from)}>
+      <button type="button" className="cue-time" title="Go to this caption" onClick={() => seek(from)}>
         {timecode(from)}
       </button>
       <textarea
@@ -107,9 +139,7 @@ function CueRow({ placed }: { placed: PlacedCue }) {
         onChange={(event) => editCueText(cue.id, event.target.value)}
         onBlur={finishEdit}
       />
-      <button className="icon" title="Delete this caption" aria-label={`Delete caption at ${timecode(from)}`} onClick={() => removeCue(cue.id)}>
-        <Trash />
-      </button>
+      <IconButton label={`Delete caption at ${timecode(from)}`} hint="Delete this caption" icon={Trash} size="s" onClick={() => removeCue(cue.id)} />
     </li>
   );
 }

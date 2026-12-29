@@ -1,37 +1,18 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useEditor, type FileQuestion } from '../state/store.ts';
+import { Button, Dialog, DialogActions, Keys } from './kit/index.ts';
 import { SHORTCUTS } from './shortcuts.ts';
-
-export function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current!.showModal(), []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <h2>{title}</h2>
-      {children}
-    </dialog>
-  );
-}
 
 export function ConfirmDialog(props: { title: string; body: ReactNode; action: string; onClose(yes: boolean): void }) {
   return (
     <Dialog title={props.title} onClose={() => props.onClose(false)}>
       <div className="dialog-text">{props.body}</div>
-      <div className="dialog-actions">
-        <button className="quiet" onClick={() => props.onClose(false)}>
-          Cancel
-        </button>
-        <button className="primary" onClick={() => props.onClose(true)}>
+      <DialogActions>
+        <Button onClick={() => props.onClose(false)}>Cancel</Button>
+        <Button variant="primary" onClick={() => props.onClose(true)}>
           {props.action}
-        </button>
-      </div>
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }
@@ -64,15 +45,17 @@ export function ShortcutsDialog() {
         {SHORTCUTS.map(([keys, action]) => (
           <div key={action}>
             <dt>{action}</dt>
-            <dd>{keys}</dd>
+            <dd>
+              <Keys>{keys}</Keys>
+            </dd>
           </div>
         ))}
       </dl>
-      <div className="dialog-actions">
-        <button className="primary" onClick={close}>
+      <DialogActions>
+        <Button variant="primary" onClick={close}>
           Done
-        </button>
-      </div>
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

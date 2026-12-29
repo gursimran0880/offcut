@@ -1,0 +1,92 @@
+/*
+ * Forest Glow. Every colour comes from four: deep green #0B2D1B, leaf #4E7A4A,
+ * amber #D9A652 and cream #EEF1D6. Contrast figures and rules are in docs/design.md.
+ */
+:root {
+  color-scheme: dark;
+
+  /* The four source colours. Use the roles below in components, not these. */
+  --deep: #0b2d1b;
+  --leaf: #4e7a4a;
+  --amber: #d9a652;
+  --cream: #eef1d6;
+
+  /* Surfaces: the deep green's hue with almost no colour, so footage reads correctly. */
+  --ground: #090d0b;
+  --surface-1: #121814;
+  --surface-2: #1c241f;
+  --surface-3: #27312b;
+  --surface-4: #354039;
+
+  /* Translucent fills for controls, after the poster's pills. */
+  --glass: rgb(238 241 214 / 0.08);
+  --glass-hover: rgb(238 241 214 / 0.14);
+  --glass-press: rgb(238 241 214 / 0.2);
+
+  --line: #252c27;
+  --line-strong: #63776b;
+
+  --text: var(--cream);
+  --text-dim: #bbc0af;
+  --text-faint: #98a293;
+
+  /* Amber means "the main action" or "where you are now". Nothing else is amber. */
+  --accent: var(--amber);
+  --accent-hover: #edbb6a;
+  --accent-ink: #1f1403;
+  --accent-soft: rgb(217 166 82 / 0.16);
+
+  --selection: var(--cream);
+  --selection-ink: #1c241f;
+  --focus: #edbb6a;
+  --danger: #f29a88;
+  --danger-surface: #47211a;
+
+  /* One colour per track, with the ink that sits on it. */
+  --track-video: #25452f;
+  --track-video-ink: #80b483;
+  --track-captions: #b2b773;
+  --track-captions-ink: #1b1d0a;
+  --track-titles: #d39373;
+  --track-titles-ink: #2a1208;
+  --track-music: #68ada8;
+  --track-music-ink: #06211f;
+
+  --font-ui: 'Google Sans Flex Variable', 'Segoe UI', system-ui, sans-serif;
+  --size-xs: 11px;
+  --size-sm: 12px;
+  --size-md: 13px;
+  --size-lg: 15px;
+  --size-xl: 22px;
+  --size-display: clamp(34px, 3.6vw, 60px);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --radius-pill: 999px;
+
+  --control: 32px;
+  --control-s: 26px;
+
+  --shadow-pop: 0 0 0 1px rgb(238 241 214 / 0.08), 0 10px 32px rgb(0 0 0 / 0.55);
+  --shadow-dialog: 0 0 0 1px rgb(238 241 214 / 0.07), 0 32px 96px rgb(0 0 0 / 0.65);
+
+  --fast: 120ms;
+  --slow: 240ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The soft light, for the start screen, the export dialog and full-page messages only. */
+  --glow: url('./art/grain.svg'), url('./art/glow.svg') center / cover no-repeat, var(--deep);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fast: 0ms; --slow: 0ms; }
+}

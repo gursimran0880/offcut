@@ -4,7 +4,7 @@ import { useEditor } from '../state/store.ts';
 import type { View } from './Timeline.tsx';
 
 const HEIGHT = 72;
-const FILM = 46;
+const FILM = 48;
 /** Draw a little beyond the edges, so slow scrolling shows no blank strip. */
 const OVERSCAN = 200;
 
@@ -38,7 +38,7 @@ export function ClipPicture({ clip, scale, left, view }: { clip: Clip; scale: nu
       }
     }
     if (visuals.peaks) {
-      g.fillStyle = '#9fd0d3';
+      g.fillStyle = getComputedStyle(canvas).color;
       const middle = FILM + (HEIGHT - FILM) / 2;
       for (let x = 0; x < width; x += 2) {
         const start = Math.floor(clip.in + (from + x) / scale);

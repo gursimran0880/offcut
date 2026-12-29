@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { importFiles } from '../state/actions.ts';
 import { dismiss, notify, useEditor } from '../state/store.ts';
-import { CaptionPanel } from './CaptionPanel.tsx';
 import { FileQuestionDialog, ShortcutsDialog } from './Dialogs.tsx';
 import { ExportDialog } from './ExportDialog.tsx';
-import { Close } from './icons.tsx';
-import { MediaPanel } from './MediaPanel.tsx';
+import { Close, Warning } from './icons.tsx';
+import { Inspector } from './Inspector.tsx';
+import { IconButton } from './kit/index.ts';
+import { Panel, Rail } from './panels.tsx';
 import { useShortcuts } from './shortcuts.ts';
 import { Stage } from './Stage.tsx';
 import { Timeline } from './Timeline.tsx';
@@ -14,7 +15,6 @@ import { TopBar } from './TopBar.tsx';
 export function App({ untested, loading }: { untested: boolean; loading: Promise<void> }) {
   const [ready, setReady] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const panel = useEditor((s) => s.panel);
   const dialog = useEditor((s) => s.dialog);
   const question = useEditor((s) => s.question);
   const saveFailed = useEditor((s) => s.saveFailed);
@@ -42,25 +42,25 @@ export function App({ untested, loading }: { untested: boolean; loading: Promise
       }}
     >
       <TopBar />
-      <aside className="panel" aria-label="Media and captions">
-        <div className="tabs" role="tablist">
-          {(['media', 'captions'] as const).map((name) => (
-            <button key={name} role="tab" aria-selected={panel === name} onClick={() => useEditor.setState({ panel: name })}>
-              {name === 'media' ? 'Media' : 'Captions'}
-            </button>
-          ))}
-        </div>
-        {panel === 'media' ? <MediaPanel /> : <CaptionPanel />}
-      </aside>
-      <Stage />
+      <Rail />
+      <Panel />
+      <Stage ready={ready} />
+      <Inspector />
       <Timeline />
-      {dropping && <div className="dropzone">Drop to add to the timeline</div>}
+      {dropping && (
+        <div className="dropzone glow">
+          <span>Drop to add to the timeline</span>
+        </div>
+      )}
       {dialog === 'export' && <ExportDialog />}
       {dialog === 'shortcuts' && <ShortcutsDialog />}
       {question && <FileQuestionDialog question={question} />}
       <div className="notices" role="status">
         {saveFailed && (
-          <div className="notice error">Your browser is refusing to save this project. Export your video before closing this tab.</div>
+          <div className="notice error">
+            <Warning />
+            <span>Your browser is refusing to save this project. Export your video before closing this tab.</span>
+          </div>
         )}
         <Notices />
       </div>
@@ -72,10 +72,9 @@ function Notices() {
   const notices = useEditor((s) => s.notices);
   return notices.map((notice) => (
     <div key={notice.id} className={`notice ${notice.tone}`}>
+      {notice.tone === 'error' && <Warning />}
       <span>{notice.text}</span>
-      <button className="icon" aria-label="Dismiss" onClick={() => dismiss(notice.id)}>
-        <Close />
-      </button>
+      <IconButton label="Dismiss" icon={Close} size="s" onClick={() => dismiss(notice.id)} />
     </div>
   ));
 }

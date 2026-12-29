@@ -1,15 +1,17 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { placeCues, type PlacedCue } from '../core/captions.ts';
 import { clipLength, placeClips, timelineLength, type Edge, type PlacedClip } from '../core/timeline.ts';
 import { shortTime, timecode } from '../core/time.ts';
 import { FPS } from '../core/types.ts';
 import {
-  editCueTime, finishEdit, pause, peek, removeSelected, reorder, seek, split, trim,
+  editCueTime, finishEdit, pause, peek, removeSelected, reorder, seek, setCaptionStyle, split, trim, trimToPlayhead,
 } from '../state/actions.ts';
 import { getProject, useEditor, useProject } from '../state/store.ts';
 import { ClipPicture } from './ClipPicture.tsx';
-import { Fit, Minus, Plus, Split, Trash } from './icons.tsx';
-import { setFitted, zoomBy } from './zoom.ts';
+import { clipMenu } from './clipMenu.ts';
+import { Captions, Eye, EyeOff, Fit, Media, Minus, Plus, Split, Trash, TrimEnd, TrimStart } from './icons.tsx';
+import { IconButton, Menu, Slider } from './kit/index.ts';
+import { setFitted, setZoomLevel, zoomBy, zoomLevel } from './zoom.ts';
 
 const PAD = 16;
 const SNAP_PIXELS = 8;
@@ -35,6 +37,7 @@ export function Timeline() {
   const cues = useProject((p) => p.cues);
   const selection = useEditor((s) => s.selection);
   const zoom = useEditor((s) => s.zoom);
+  const captionsShown = useProject((p) => p.captionStyle.visible);
   const length = timelineLength(clips);
 
   const fitted = Math.min(8, Math.max(0.02, (view.width - 2 * PAD) / Math.max(length, 3 * FPS)));
@@ -93,53 +96,77 @@ export function Timeline() {
   return (
     <section className="timeline" aria-label="Timeline">
       <div className="toolbar">
-        <button className="tool" title="Split at the playhead (S)" disabled={!clips.length} onClick={split}>
-          <Split /> Split
-        </button>
-        <button className="tool" title="Delete the selection (Delete)" disabled={!selection} onClick={removeSelected}>
-          <Trash /> Delete
-        </button>
-        <div className="spacer" />
-        <button className="icon" title="Zoom out (−)" aria-label="Zoom out" disabled={zoom === null} onClick={() => zoomBy(1 / 1.4)}>
-          <Minus />
-        </button>
-        <button className="icon" title="Fit the timeline (0)" aria-label="Fit the timeline" disabled={zoom === null} onClick={() => useEditor.setState({ zoom: null })}>
-          <Fit />
-        </button>
-        <button className="icon" title="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(1.4)}>
-          <Plus />
-        </button>
+        <div className="tools">
+          <IconButton label="Split" hint="Split at the playhead" icon={Split} shortcut="S" side="top" disabled={!clips.length} onClick={split} />
+          <IconButton label="Trim start" hint="Trim start to the playhead" icon={TrimStart} shortcut="[" side="top" disabled={!clips.length} onClick={() => trimToPlayhead('in')} />
+          <IconButton label="Trim end" hint="Trim end to the playhead" icon={TrimEnd} shortcut="]" side="top" disabled={!clips.length} onClick={() => trimToPlayhead('out')} />
+          <span className="divider" />
+          <IconButton label="Delete" hint="Delete the selection" icon={Trash} shortcut="Delete" side="top" disabled={!selection} onClick={removeSelected} />
+        </div>
+        <div className="tools">
+          <IconButton label="Fit the timeline" icon={Fit} shortcut="0" side="top" disabled={zoom === null} onClick={() => useEditor.setState({ zoom: null })} />
+          <span className="divider" />
+          <IconButton label="Zoom out" icon={Minus} shortcut="−" side="top" disabled={zoom === null} onClick={() => zoomBy(1 / 1.4)} />
+          <Slider bare label="Timeline zoom" min={0} max={100} value={zoomLevel(zoom, fitted)} format={(level) => `${Math.round(level)}%`} disabled={!clips.length} onChange={setZoomLevel} />
+          <IconButton label="Zoom in" icon={Plus} shortcut="+" side="top" onClick={() => zoomBy(1.4)} />
+        </div>
       </div>
-      <div className="scroller" ref={scroller}>
-        <div className="tracks" style={{ width }}>
-          <div className="ruler" {...scrub}>
-            <Ruler scale={scale} view={view} />
-          </div>
-          <div className="lane cues-lane" {...scrub}>
-            {placedCues.map((cue) => (
-              <CueBlock key={cue.key} placed={cue} scale={scale} selected={selection?.type === 'cue' && selection.id === cue.cue.id} />
-            ))}
-          </div>
-          <div className="lane clips-lane" {...scrub}>
-            {placed.map((item) => (
-              <ClipBlock
-                key={item.clip.id}
-                placed={item}
-                all={placed}
-                scale={scale}
-                view={view}
-                shift={shift && item.index >= shift.index ? shift.frames : 0}
-                selected={selection?.type === 'clip' && selection.id === item.clip.id}
-                onShift={setShift}
-                onInsertAt={setInsertAt}
+      <div className="track-area">
+        <div className="track-headers">
+          <div className="ruler-space" />
+          <TrackHeader track="captions" label="Captions" icon={Captions}>
+            {placedCues.length > 0 && (
+              <IconButton
+                label={captionsShown ? 'Hide captions in the video' : 'Show captions in the video'}
+                icon={captionsShown ? Eye : EyeOff}
+                size="s"
+                side="right"
+                onClick={() => setCaptionStyle({ visible: !captionsShown })}
               />
-            ))}
-            {insertAt !== null && <div className="insert" style={{ left: PAD + insertAt * scale }} />}
+            )}
+          </TrackHeader>
+          <TrackHeader track="video" label="Video" icon={Media} />
+        </div>
+        <div className="scroller" ref={scroller}>
+          <div className="tracks" style={{ width }}>
+            <Ruler scale={scale} view={view} width={width} scrub={scrub} />
+            <div className="lane" data-track="captions" data-off={!captionsShown || undefined} {...scrub}>
+              {placedCues.map((cue) => (
+                <CueBlock key={cue.key} placed={cue} scale={scale} selected={selection?.type === 'cue' && selection.id === cue.cue.id} />
+              ))}
+            </div>
+            <div className="lane" data-track="video" {...scrub}>
+              {placed.map((item) => (
+                <ClipBlock
+                  key={item.clip.id}
+                  placed={item}
+                  all={placed}
+                  scale={scale}
+                  view={view}
+                  shift={shift && item.index >= shift.index ? shift.frames : 0}
+                  selected={selection?.type === 'clip' && selection.id === item.clip.id}
+                  onShift={setShift}
+                  onInsertAt={setInsertAt}
+                />
+              ))}
+              {insertAt !== null && <div className="insert" style={{ left: PAD + insertAt * scale }} />}
+            </div>
+            <Playhead scale={scale} view={view} scroller={scroller} />
           </div>
-          <Playhead scale={scale} view={view} scroller={scroller} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** The name of a lane. `track` sets its height and colour, and must match the lane beside it. */
+function TrackHeader({ track, label, icon: Icon, children }: { track: string; label: string; icon: ComponentType; children?: ReactNode }) {
+  return (
+    <div className="track-header" data-track={track}>
+      <Icon />
+      <span>{label}</span>
+      {children}
+    </div>
   );
 }
 
@@ -159,17 +186,29 @@ function Playhead({ scale, view, scroller }: { scale: number; view: View; scroll
 
 const STEPS = [1, 5, 15, 30, 60, 150, 300, 900, 1800, 3600, 9000, 18000];
 
-function Ruler({ scale, view }: { scale: number; view: View }) {
-  const step = STEPS.find((frames) => frames * scale >= 64) ?? 18000;
+interface RulerProps {
+  scale: number;
+  view: View;
+  /** Of the whole timeline. A label that would be cut off at its end is left out. */
+  width: number;
+  scrub: Pick<ComponentProps<'div'>, 'onPointerDown' | 'onPointerMove'>;
+}
+
+function Ruler({ scale, view, width, scrub }: RulerProps) {
+  const step = STEPS.find((frames) => frames * scale >= 72) ?? 18000;
   const first = Math.max(0, Math.floor((view.left - PAD) / scale / step) * step);
-  const last = (view.left + view.width) / scale;
+  const last = (Math.min(view.left + view.width, width - 40) - PAD) / scale;
   const marks: number[] = [];
   for (let frame = first; frame <= last; frame += step) marks.push(frame);
-  return marks.map((frame) => (
-    <span key={frame} style={{ left: PAD + frame * scale }}>
-      {step >= FPS ? shortTime(frame) : timecode(frame)}
-    </span>
-  ));
+  return (
+    <div className="ruler" style={{ '--tick': `${(step * scale) / 5}px` } as CSSProperties} {...scrub}>
+      {marks.map((frame) => (
+        <span key={frame} style={{ left: PAD + frame * scale }}>
+          {step >= FPS ? shortTime(frame) : timecode(frame)}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 const snap = (frame: number, scale: number) => {
@@ -191,6 +230,7 @@ interface ClipBlockProps {
 function ClipBlock({ placed, all, scale, view, shift, selected, onShift, onInsertAt }: ClipBlockProps) {
   const { clip, index, start } = placed;
   const [dragBy, setDragBy] = useState<number | null>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const press = useRef<{ x: number; start: number; in: number; out: number; to: number } | null>(null);
   const name = useProject((p) => p.assets[clip.assetId]?.name ?? '');
   const left = PAD + (start + shift) * scale;
@@ -256,23 +296,38 @@ function ClipBlock({ placed, all, scale, view, shift, selected, onShift, onInser
   };
 
   return (
-    <div
-      className="clip"
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      aria-label={`Clip ${index + 1}, ${name}, ${shortTime(clipLength(clip))} long`}
-      data-selected={selected}
-      data-dragging={dragBy !== null}
-      style={{ left, width, transform: dragBy === null ? undefined : `translateX(${dragBy}px)` }}
-      onFocus={() => useEditor.setState({ selection: { type: 'clip', id: clip.id } })}
-      {...body}
-    >
-      <ClipPicture clip={clip} scale={scale} left={left} view={view} />
-      {width > 60 && <span className="clip-name">{name}</span>}
-      <div className="handle in" title="Drag to trim the start" {...trimEdge('in')} />
-      <div className="handle out" title="Drag to trim the end" {...trimEdge('out')} />
-    </div>
+    <>
+      <div
+        className="clip"
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`Clip ${index + 1}, ${name}, ${shortTime(clipLength(clip))} long`}
+        data-selected={selected}
+        data-dragging={dragBy !== null}
+        style={{ left, width, transform: dragBy === null ? undefined : `translateX(${dragBy}px)` }}
+        onFocus={() => useEditor.setState({ selection: { type: 'clip', id: clip.id } })}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          useEditor.setState({ selection: { type: 'clip', id: clip.id } });
+          // The menu key gives no useful position, so open under the clip's corner.
+          const box = event.currentTarget.getBoundingClientRect();
+          setMenuAt(event.button === 2 ? { x: event.clientX, y: event.clientY } : { x: Math.max(8, box.left + 16), y: box.top + 16 });
+        }}
+        {...body}
+      >
+        <ClipPicture clip={clip} scale={scale} left={left} view={view} />
+        {width > 60 && (
+          <span className="clip-name">
+            <span>{name}</span>
+            {width > 150 && <span className="dim">{shortTime(clipLength(clip))}</span>}
+          </span>
+        )}
+        <div className="handle in" title="Drag to trim the start" {...trimEdge('in')} />
+        <div className="handle out" title="Drag to trim the end" {...trimEdge('out')} />
+      </div>
+      {menuAt && <Menu label="Clip actions" items={clipMenu(placed, all.length)} at={menuAt} onClose={() => setMenuAt(null)} />}
+    </>
   );
 }
 

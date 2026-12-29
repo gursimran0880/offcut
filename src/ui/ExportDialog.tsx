@@ -5,10 +5,10 @@ import { shortTime } from '../core/time.ts';
 import { timelineLength } from '../core/timeline.ts';
 import { FPS } from '../core/types.ts';
 import { removeOutput, startExport, type ExportJob } from '../engine/exportJob.ts';
-import { filesInUse, pause } from '../state/actions.ts';
+import { filesInUse, pause, previewCanvas } from '../state/actions.ts';
 import { freeSpace } from '../state/storage.ts';
 import { getProject, useEditor } from '../state/store.ts';
-import { Dialog } from './Dialogs.tsx';
+import { Button, Details, Dialog, DialogActions } from './kit/index.ts';
 
 type State =
   | { step: 'ready' }
@@ -65,31 +65,38 @@ export function ExportDialog() {
   const working = state.step === 'working';
 
   return (
-    <Dialog title={state.step === 'done' ? 'Your video is ready' : 'Export video'} onClose={() => (working ? job.current?.cancel() : close())}>
+    <Dialog
+      title={state.step === 'done' ? 'Your video is ready' : 'Export video'}
+      onClose={() => (working ? job.current?.cancel() : close())}
+      art={state.step === 'done' ? <video className="result" src={state.url} controls /> : <Frame />}
+    >
       {state.step === 'done' ? (
         <>
-          <video className="result" src={state.url} controls />
           <p className="dialog-text">
-            Saved to your downloads as <strong>{state.name}</strong> ({formatBytes(state.size)}). {shortTime(frames)} of video took{' '}
-            {state.seconds.toFixed(1)} seconds.
+            Saved to your downloads as <strong>{state.name}</strong>.
           </p>
-          <div className="dialog-actions">
-            <a className="button quiet" href={state.url} download={state.name}>
+          <Details
+            rows={[
+              ['File size', formatBytes(state.size)],
+              ['Video length', shortTime(frames)],
+              ['Time to export', `${state.seconds.toFixed(1)} seconds`],
+            ]}
+          />
+          <DialogActions>
+            <Button href={state.url} download={state.name}>
               Download again
-            </a>
-            <button className="primary" onClick={close}>
+            </Button>
+            <Button variant="primary" onClick={close}>
               Done
-            </button>
-          </div>
+            </Button>
+          </DialogActions>
         </>
       ) : working ? (
         <>
           <Progress frame={state.frame} total={frames} started={state.started} />
-          <div className="dialog-actions">
-            <button className="quiet" onClick={() => job.current?.cancel()}>
-              Cancel export
-            </button>
-          </div>
+          <DialogActions>
+            <Button onClick={() => job.current?.cancel()}>Cancel export</Button>
+          </DialogActions>
         </>
       ) : (
         <>
@@ -100,34 +107,55 @@ export function ExportDialog() {
               return (
                 <label key={value}>
                   <input type="radio" name="resolution" checked={resolution === value} onChange={() => setResolution(value)} />
+                  <strong>{value}p</strong>
                   <span>
-                    <strong>{value}p</strong>
-                    {width} × {height}, up to {formatBytes(estimateExportBytes(width, height, frames))}
+                    {width} × {height}
                   </span>
+                  <span>up to {formatBytes(estimateExportBytes(width, height, frames))}</span>
                 </label>
               );
             })}
           </fieldset>
           <p className="dialog-text">
-            {shortTime(frames)} MP4 (H.264 and AAC, {FPS} fps), made on this computer. Change the shape from the top bar.
+            {shortTime(frames)} MP4 (H.264 and AAC, {FPS} fps), made on this computer. Change the shape below the preview.
           </p>
           {state.step === 'failed' && (
             <p className="dialog-text problem" role="alert">
               The export did not finish. {state.message}
             </p>
           )}
-          <div className="dialog-actions">
-            <button className="quiet" onClick={close}>
-              Close
-            </button>
-            <button className="primary" onClick={() => void begin()}>
+          <DialogActions>
+            <Button onClick={close}>Close</Button>
+            <Button variant="primary" onClick={() => void begin()}>
               Export MP4
-            </button>
-          </div>
+            </Button>
+          </DialogActions>
         </>
       )}
     </Dialog>
   );
+}
+
+/** A copy of what the preview shows, in the shape the file will have. */
+function Frame() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current!;
+    let retry = 0;
+    // Right after the page opens, the preview's worker may not have drawn yet.
+    const copy = () => {
+      canvas.width = previewCanvas.width;
+      canvas.height = previewCanvas.height;
+      const g = canvas.getContext('2d')!;
+      g.drawImage(previewCanvas, 0, 0);
+      const drawn = g.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3] !== 0;
+      canvas.hidden = !drawn;
+      if (!drawn) retry = window.setTimeout(copy, 100);
+    };
+    copy();
+    return () => clearTimeout(retry);
+  }, []);
+  return <canvas ref={ref} className="export-frame" aria-hidden="true" hidden />;
 }
 
 function Progress({ frame, total, started }: { frame: number; total: number; started: number }) {
