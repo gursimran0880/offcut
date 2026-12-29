@@ -2,15 +2,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPr
 import { placeCues, type PlacedCue } from '../core/captions.ts';
 import { clipLength, placeClips, timelineLength, type Edge, type PlacedClip } from '../core/timeline.ts';
 import { shortTime, timecode } from '../core/time.ts';
-import { FPS } from '../core/types.ts';
+import { FPS, type Music, type Title } from '../core/types.ts';
+import { musicEnd } from '../core/music.ts';
 import {
-  editCueTime, finishEdit, pause, peek, removeSelected, reorder, seek, setCaptionStyle, split, trim, trimToPlayhead,
+  duplicateSelected, editCueTime, finishEdit, moveTitle, pause, peek, removeSelected, reorder, seek, setCaptionStyle, setMusic, split, trim, trimToPlayhead,
 } from '../state/actions.ts';
 import { getProject, useEditor, useProject } from '../state/store.ts';
-import { ClipPicture } from './ClipPicture.tsx';
+import { ClipPicture, drawWave } from './ClipPicture.tsx';
 import { clipMenu } from './clipMenu.ts';
-import { Captions, Eye, EyeOff, Fit, Media, Minus, Plus, Split, Trash, TrimEnd, TrimStart } from './icons.tsx';
+import { Audio, Captions, Copy, Eye, EyeOff, Fit, Media, Minus, Plus, Split, Text, Trash, TrimEnd, TrimStart } from './icons.tsx';
 import { IconButton, Menu, Slider } from './kit/index.ts';
+import { showTitle } from './TextPanel.tsx';
 import { setFitted, setZoomLevel, zoomBy, zoomLevel } from './zoom.ts';
 
 const PAD = 16;
@@ -35,6 +37,8 @@ export function Timeline() {
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const clips = useProject((p) => p.clips);
   const cues = useProject((p) => p.cues);
+  const titles = useProject((p) => p.titles);
+  const music = useProject((p) => p.music);
   const selection = useEditor((s) => s.selection);
   const zoom = useEditor((s) => s.zoom);
   const captionsShown = useProject((p) => p.captionStyle.visible);
@@ -101,6 +105,7 @@ export function Timeline() {
           <IconButton label="Trim start" hint="Trim start to the playhead" icon={TrimStart} shortcut="[" side="top" disabled={!clips.length} onClick={() => trimToPlayhead('in')} />
           <IconButton label="Trim end" hint="Trim end to the playhead" icon={TrimEnd} shortcut="]" side="top" disabled={!clips.length} onClick={() => trimToPlayhead('out')} />
           <span className="divider" />
+          <IconButton label="Duplicate" icon={Copy} shortcut="D" side="top" disabled={selection?.type !== 'clip' && selection?.type !== 'title'} onClick={duplicateSelected} />
           <IconButton label="Delete" hint="Delete the selection" icon={Trash} shortcut="Delete" side="top" disabled={!selection} onClick={removeSelected} />
         </div>
         <div className="tools">
@@ -114,6 +119,7 @@ export function Timeline() {
       <div className="track-area">
         <div className="track-headers">
           <div className="ruler-space" />
+          {!!titles?.length && <TrackHeader track="titles" label="Text" icon={Text} />}
           <TrackHeader track="captions" label="Captions" icon={Captions}>
             {placedCues.length > 0 && (
               <IconButton
@@ -126,10 +132,18 @@ export function Timeline() {
             )}
           </TrackHeader>
           <TrackHeader track="video" label="Video" icon={Media} />
+          {music && <TrackHeader track="music" label="Music" icon={Audio} />}
         </div>
         <div className="scroller" ref={scroller}>
           <div className="tracks" style={{ width }}>
             <Ruler scale={scale} view={view} width={width} scrub={scrub} />
+            {!!titles?.length && (
+              <div className="lane" data-track="titles" {...scrub}>
+                {titles.map((title) => (
+                  <TitleBlock key={title.id} title={title} placed={placed} scale={scale} selected={selection?.type === 'title' && selection.id === title.id} />
+                ))}
+              </div>
+            )}
             <div className="lane" data-track="captions" data-off={!captionsShown || undefined} {...scrub}>
               {placedCues.map((cue) => (
                 <CueBlock key={cue.key} placed={cue} scale={scale} selected={selection?.type === 'cue' && selection.id === cue.cue.id} />
@@ -151,6 +165,11 @@ export function Timeline() {
               ))}
               {insertAt !== null && <div className="insert" style={{ left: PAD + insertAt * scale }} />}
             </div>
+            {music && (
+              <div className="lane" data-track="music" {...scrub}>
+                <MusicBlock music={music} length={length} scale={scale} view={view} selected={selection?.type === 'music'} />
+              </div>
+            )}
             <Playhead scale={scale} view={view} scroller={scroller} />
           </div>
         </div>
@@ -211,10 +230,13 @@ function Ruler({ scale, view, width, scrub }: RulerProps) {
   );
 }
 
-const snap = (frame: number, scale: number) => {
-  const { playhead } = useEditor.getState();
-  return Math.abs(frame - playhead) * scale <= SNAP_PIXELS ? playhead : frame;
+/** Catches on the playhead and any other `points` that are close enough on screen. */
+const snap = (frame: number, scale: number, points: readonly number[] = []) => {
+  const near = [useEditor.getState().playhead, ...points].sort((a, b) => Math.abs(a - frame) - Math.abs(b - frame))[0]!;
+  return Math.abs(frame - near) * scale <= SNAP_PIXELS ? near : frame;
 };
+
+const cutPoints = (placed: readonly PlacedClip[]) => [0, ...placed.map(({ end }) => end)];
 
 interface ClipBlockProps {
   placed: PlacedClip;
@@ -253,13 +275,12 @@ function ClipBlock({ placed, all, scale, view, shift, selected, onShift, onInser
       const from = held(event);
       if (!from) return;
       const by = (event.clientX - from.x) / scale;
-      const wanted =
-        edge === 'in'
-          ? from.in + snap(from.start + by, scale) - from.start
-          : from.in + snap(from.start + from.out - from.in + by, scale) - from.start;
-      trim(clip.id, edge, wanted);
+      const { speed = 1 } = clip;
+      const length = (from.out - from.in) / speed;
+      const wanted = snap(from.start + by + (edge === 'in' ? 0 : length), scale) - from.start;
+      trim(clip.id, edge, from.in + wanted * speed);
       const now = getProject().clips[index]!;
-      if (edge === 'in') onShift({ index, frames: now.in - from.in });
+      if (edge === 'in') onShift({ index, frames: (now.in - from.in) / speed });
       peek(edge === 'in' ? from.start : from.start + clipLength(now) - 1);
     },
     onLostPointerCapture() {
@@ -321,6 +342,8 @@ function ClipBlock({ placed, all, scale, view, shift, selected, onShift, onInser
           <span className="clip-name">
             <span>{name}</span>
             {width > 150 && <span className="dim">{shortTime(clipLength(clip))}</span>}
+            {clip.speed && <span className="dim">{clip.speed}×</span>}
+            {clip.volume === 0 && <span className="dim">Muted</span>}
           </span>
         )}
         <div className="handle in" title="Drag to trim the start" {...trimEdge('in')} />
@@ -332,7 +355,7 @@ function ClipBlock({ placed, all, scale, view, shift, selected, onShift, onInser
 }
 
 function CueBlock({ placed, scale, selected }: { placed: PlacedCue; scale: number; selected: boolean }) {
-  const { cue, from, to, text, origin } = placed;
+  const { cue, from, to, text, origin, speed } = placed;
   const edge = (which: 'start' | 'end') => ({
     onPointerDown(event: PointerEvent<HTMLElement>) {
       event.stopPropagation();
@@ -343,7 +366,7 @@ function CueBlock({ placed, scale, selected }: { placed: PlacedCue; scale: numbe
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
       const lane = event.currentTarget.closest('.lane')!.getBoundingClientRect();
       const frame = snap(Math.round((event.clientX - lane.left - PAD) / scale), scale);
-      editCueTime(cue.id, which, (frame - origin) / FPS);
+      editCueTime(cue.id, which, ((frame - origin) * speed) / FPS);
     },
     onLostPointerCapture: finishEdit,
   });
@@ -363,6 +386,109 @@ function CueBlock({ placed, scale, selected }: { placed: PlacedCue; scale: numbe
       {text}
       <span className="handle in" {...edge('start')} />
       <span className="handle out" {...edge('end')} />
+    </button>
+  );
+}
+
+function TitleBlock({ title, placed, scale, selected }: { title: Title; placed: readonly PlacedClip[]; scale: number; selected: boolean }) {
+  const { id, from, to, text } = title;
+  const press = useRef<{ x: number; from: number; to: number; moved: boolean } | null>(null);
+  const part = (which: 'move' | 'from' | 'to') => ({
+    onPointerDown(event: PointerEvent<HTMLElement>) {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      press.current = { x: event.clientX, from, to, moved: false };
+      useEditor.setState({ selection: { type: 'title', id }, panel: 'text' });
+    },
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      const start = press.current;
+      if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+      if (!start.moved && Math.abs(event.clientX - start.x) < DRAG_THRESHOLD) return;
+      start.moved = true;
+      const by = (event.clientX - start.x) / scale;
+      const points = cutPoints(placed);
+      if (which !== 'move') return moveTitle(id, which, snap(start[which] + by, scale, points));
+      // Whichever end catches first wins, so text can line up at its start or its end.
+      const head = snap(start.from + by, scale, points);
+      const tail = snap(start.to + by, scale, points);
+      moveTitle(id, 'move', head === start.from + by ? tail - (start.to - start.from) : head);
+    },
+    onLostPointerCapture() {
+      if (press.current && !press.current.moved) showTitle(title);
+      press.current = null;
+      finishEdit();
+    },
+  });
+  return (
+    <button
+      className="track-block"
+      aria-pressed={selected}
+      aria-label={`Text, ${text}`}
+      data-selected={selected}
+      style={{ left: PAD + from * scale, width: Math.max(3, (to - from) * scale - 1) }}
+      onFocus={() => useEditor.setState({ selection: { type: 'title', id } })}
+      {...part('move')}
+    >
+      {text}
+      <span className="handle in" {...part('from')} />
+      <span className="handle out" {...part('to')} />
+    </button>
+  );
+}
+
+const MUSIC_HEIGHT = 36;
+
+function MusicBlock({ music, length, scale, view, selected }: { music: Music; length: number; scale: number; view: View; selected: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const press = useRef<{ x: number; at: number } | null>(null);
+  const track = useProject((p) => p.assets[music.assetId]);
+  const peaks = useEditor((s) => s.visuals[music.assetId]?.peaks);
+  const frames = track?.frames ?? 0;
+  const left = PAD + music.at * scale;
+  const total = Math.max(3, (musicEnd(music, frames, length) - music.at) * scale);
+  // Only the part on screen is drawn, because a zoomed-in track can be wider than any canvas.
+  const from = Math.max(0, Math.min(total, view.left - left));
+  const width = Math.ceil(Math.max(0, Math.min(total, view.left + view.width - left) - from));
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element || !peaks || !width || !frames) return;
+    element.width = width * devicePixelRatio;
+    element.height = MUSIC_HEIGHT * devicePixelRatio;
+    const g = element.getContext('2d')!;
+    g.scale(devicePixelRatio, devicePixelRatio);
+    drawWave(g, peaks, width, MUSIC_HEIGHT / 2, MUSIC_HEIGHT - 8, (x) => {
+      const at = music.in + (from + x) / scale;
+      return at < frames ? at : (at - frames) % frames;
+    });
+  }, [peaks, frames, music.in, from, width, scale]);
+  return (
+    <button
+      className="track-block music-block"
+      aria-pressed={selected}
+      aria-label={`Music, ${track?.name ?? ''}`}
+      data-selected={selected}
+      style={{ left, width: total }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        press.current = { x: event.clientX, at: music.at };
+        useEditor.setState({ selection: { type: 'music', id: music.assetId }, panel: 'audio' });
+      }}
+      onPointerMove={(event) => {
+        const start = press.current;
+        if (!start || Math.abs(event.clientX - start.x) < DRAG_THRESHOLD) return;
+        const at = snap(start.at + (event.clientX - start.x) / scale, scale, [0]);
+        setMusic({ at: Math.round(Math.max(0, Math.min(length - FPS, at))) });
+      }}
+      onLostPointerCapture={() => {
+        press.current = null;
+        finishEdit();
+      }}
+    >
+      <canvas ref={canvas} aria-hidden="true" style={{ left: from, width, height: MUSIC_HEIGHT }} />
+      <span className="music-name">{track?.name}</span>
     </button>
   );
 }

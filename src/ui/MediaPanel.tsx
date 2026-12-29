@@ -5,7 +5,7 @@ import type { MediaAsset } from '../core/types.ts';
 import { addToTimeline, importFiles, newProject, openSample, removeAsset } from '../state/actions.ts';
 import { getProject, notify, useEditor, useProject } from '../state/store.ts';
 import { ConfirmDialog } from './Dialogs.tsx';
-import { Media, Plus, Trash } from './icons.tsx';
+import { Audio, Media, Plus, Trash } from './icons.tsx';
 import { Button, EmptyState, IconButton, type ControlSize } from './kit/index.ts';
 import { Still } from './Still.tsx';
 
@@ -15,12 +15,12 @@ export function AddVideoButton({ size, wide }: { size?: ControlSize; wide?: bool
   return (
     <>
       <Button variant={size === 'l' ? 'primary' : 'secondary'} size={size} wide={wide} icon={Plus} onClick={() => input.current!.click()}>
-        Add video
+        {size === 'l' ? 'Add video' : 'Add video or sound'}
       </Button>
       <input
         ref={input}
         type="file"
-        accept="video/*,.mkv,.mov"
+        accept="video/*,audio/*,.mkv,.mov"
         multiple
         hidden
         onChange={(event) => {
@@ -103,20 +103,19 @@ function Asset({ asset }: { asset: MediaAsset }) {
   return (
     <li className="asset">
       <div className="asset-picture">
-        <Still assetId={asset.id} frame={0} />
+        {asset.kind === 'audio' ? <Audio /> : <Still assetId={asset.id} frame={0} />}
         <span className="chip">{shortTime(asset.frames)}</span>
       </div>
       <div className="asset-text">
         <strong title={asset.name}>{asset.name}</strong>
         <span>
-          {asset.width}×{asset.height}
-          {!asset.hasAudio && ', no sound'}
+          {asset.kind === 'audio' ? 'Sound' : `${asset.width}×${asset.height}${asset.hasAudio ? '' : ', no sound'}`}
         </span>
         <span>{formatBytes(asset.size)}</span>
         {copying !== undefined && <progress value={copying} aria-label="Saving on this device" />}
       </div>
       <div className="asset-actions">
-        <IconButton label={`Add ${asset.name} to the timeline`} hint="Add to the end of the timeline" icon={Plus} size="s" onClick={() => addToTimeline(asset.id)} />
+        <IconButton label={`Add ${asset.name} to the timeline`} hint={asset.kind === 'audio' ? 'Use as the music' : 'Add to the end of the timeline'} icon={Plus} size="s" onClick={() => addToTimeline(asset.id)} />
         <IconButton label={`Remove ${asset.name} from the project`} hint="Remove from the project" icon={Trash} size="s" onClick={() => removeAsset(asset.id)} />
       </div>
     </li>

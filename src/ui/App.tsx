@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { importFiles } from '../state/actions.ts';
 import { dismiss, notify, useEditor } from '../state/store.ts';
+import { ClipControls } from './ClipControls.tsx';
 import { FileQuestionDialog, ShortcutsDialog } from './Dialogs.tsx';
 import { ExportDialog } from './ExportDialog.tsx';
 import { Close, Warning } from './icons.tsx';
@@ -45,7 +46,9 @@ export function App({ untested, loading }: { untested: boolean; loading: Promise
       <Rail />
       <Panel />
       <Stage ready={ready} />
-      <Inspector />
+      <Inspector>
+        <ClipControls />
+      </Inspector>
       <Timeline />
       {dropping && (
         <div className="dropzone glow">

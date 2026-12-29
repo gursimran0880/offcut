@@ -7,7 +7,7 @@ import {
 } from '../core/timeline.ts';
 import { placeTitle } from '../core/titles.ts';
 import { toSubtitles } from '../core/subtitles.ts';
-import { FPS, type CaptionStyle, type Clip, type CueWord, type MediaAsset, type Music, type Project, type Title } from '../core/types.ts';
+import { FPS, type CaptionStyle, type Clip, type CueWord, type Look, type MediaAsset, type Music, type Project, type Title } from '../core/types.ts';
 import { describeMedia, MediaError } from '../engine/media.ts';
 import { Player } from '../engine/player.ts';
 import type { AnalyseReply, AnalyseRequest } from '../workers/analyse.worker.ts';
@@ -51,7 +51,12 @@ function apply(history: History<Project>) {
   set({ history });
   if (project === before) return;
   const { selection, playhead } = get();
-  const list = selection && { clip: project.clips, cue: project.cues, title: project.titles ?? [] }[selection.type];
+  const list = selection && {
+    clip: project.clips,
+    cue: project.cues,
+    title: project.titles ?? [],
+    music: project.music ? [{ id: project.music.assetId }] : [],
+  }[selection.type];
   if (list && !list.some((item) => item.id === selection!.id)) set({ selection: null });
   // Sound is prepared ahead of time, so a change to it is only heard after a fresh start.
   if (project.clips !== before.clips || project.music !== before.music) player.pause();
@@ -123,6 +128,7 @@ export function removeSelected() {
   const { selection } = get();
   if (selection?.type === 'clip') editClips((clips) => deleteClip(clips, selection.id));
   else if (selection?.type === 'title') removeTitle(selection.id);
+  else if (selection?.type === 'music') removeMusic();
   else if (selection) removeCue(selection.id);
 }
 
@@ -142,6 +148,18 @@ export function duplicateSelected() {
 export const setClip = (id: string, change: ClipSettings) =>
   editClips((clips) => changeClip(clips, id, change), `clip:${id}:${Object.keys(change)}`);
 
+/** Gives every clip the same colours. */
+export const setLookEverywhere = (look: Look | undefined) =>
+  editClips((clips) => clips.reduce((all, clip) => changeClip(all, clip.id, { look }), clips));
+
+export function toggleMute() {
+  const { selection } = get();
+  const clip = selection?.type === 'clip' && getProject().clips.find(({ id }) => id === selection.id);
+  if (!clip) return;
+  setClip(clip.id, { volume: clip.volume === 0 ? undefined : 0 });
+  finishEdit();
+}
+
 // ---- Titles ----
 
 const editTitles = (change: (titles: Title[]) => Title[], tag?: string) =>
@@ -152,7 +170,9 @@ export function addTitle(preset: Partial<Omit<Title, 'id' | 'from' | 'to'>> = {}
   const from = Math.min(get().playhead, Math.max(0, getLength() - FPS));
   const title: Title = { text: 'Your title', style: 'plain', size: 110, color: '#ffffff', x: 0.5, y: 0.5, ...preset, id, from, to: from + 3 * FPS };
   editTitles((titles) => [...titles, title]);
-  set({ selection: { type: 'title', id } });
+  set({ selection: { type: 'title', id }, panel: 'text' });
+  // New text eases in, so move to where it can be seen.
+  seek(from + FPS / 2);
 }
 
 export const setTitle = (id: string, change: Partial<Omit<Title, 'id' | 'from' | 'to'>>) =>

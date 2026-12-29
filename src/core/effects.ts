@@ -38,6 +38,15 @@ export function resolveLook(look: Look | undefined): Colour | null {
   return Object.values(colour).some((value) => value !== 0) ? colour : null;
 }
 
+/** As a CSS filter, which canvases understand too. */
+export const cssFilter = ({ brightness, contrast, saturation }: Colour) =>
+  `brightness(${1 + brightness / 200}) contrast(${1 + contrast / 200}) saturate(${1 + saturation / 100})`;
+
+/** Warmth is one of these laid over the picture as soft light. */
+export const WARM = '#ff9a2e';
+export const COOL = '#2e8cff';
+export const warmthStrength = (warmth: number) => Math.abs(warmth) / 160;
+
 /** How much of a clip shows at a timeline position: 0 while faded out, 1 in the middle. */
 export function fadeAt({ clip, start, end }: PlacedClip, frame: number): number {
   const length = clipLength(clip);

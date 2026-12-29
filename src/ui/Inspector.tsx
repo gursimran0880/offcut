@@ -3,12 +3,13 @@ import { placeCues, type PlacedCue } from '../core/captions.ts';
 import { outputSize } from '../core/layout.ts';
 import { timecode } from '../core/time.ts';
 import { clipLength, placeClips, timelineLength, type PlacedClip } from '../core/timeline.ts';
-import { FPS } from '../core/types.ts';
+import { FPS, type Title } from '../core/types.ts';
 import { useEditor, useProject } from '../state/store.ts';
 import { clipMenu } from './clipMenu.ts';
 import { More } from './icons.tsx';
 import { Details, MenuButton, Section } from './kit/index.ts';
 import { Still } from './Still.tsx';
+import { TitleControls } from './TextPanel.tsx';
 
 /** The clip selected on the timeline and where it sits, or undefined. */
 export function useSelectedClip(): PlacedClip | undefined {
@@ -32,9 +33,11 @@ function useSelectedCue(): PlacedCue | undefined {
 export function Inspector({ children: clipSections }: { children?: ReactNode }) {
   const clip = useSelectedClip();
   const cue = useSelectedCue();
+  const titleId = useEditor((s) => (s.selection?.type === 'title' ? s.selection.id : null));
+  const title = useProject((p) => p.titles?.find(({ id }) => id === titleId));
   return (
     <aside className="inspector" aria-label="Details">
-      {clip ? <ClipDetails placed={clip}>{clipSections}</ClipDetails> : cue ? <CueDetails placed={cue} /> : <ProjectDetails />}
+      {clip ? <ClipDetails placed={clip}>{clipSections}</ClipDetails> : cue ? <CueDetails placed={cue} /> : title ? <TitleDetails title={title} /> : <ProjectDetails />}
     </aside>
   );
 }
@@ -105,6 +108,31 @@ function CueDetails({ placed }: { placed: PlacedCue }) {
             ]}
           />
           <p className="hint">Drag either end of the caption on the timeline to change these.</p>
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function TitleDetails({ title }: { title: Title }) {
+  return (
+    <>
+      <header className="inspector-head">
+        <div>
+          <h2>Text</h2>
+          <p className="cue-quote">{title.text}</p>
+        </div>
+      </header>
+      <div className="inspector-body">
+        <TitleControls title={title} />
+        <Section title="Timing">
+          <Details
+            rows={[
+              ['Length', timecode(title.to - title.from)],
+              ['Starts at', timecode(title.from)],
+              ['Ends at', timecode(title.to)],
+            ]}
+          />
         </Section>
       </div>
     </>

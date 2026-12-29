@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import {
-  addCueAtPlayhead, nudgeSelected, redoEdit, removeSelected, seek, split, togglePlay, trimToPlayhead, undoEdit,
+  addCueAtPlayhead, addTitle, duplicateSelected, nudgeSelected, redoEdit, removeSelected, seek, split, toggleMute, togglePlay, trimToPlayhead, undoEdit,
 } from '../state/actions.ts';
 import { getLength, getProject, useEditor } from '../state/store.ts';
 import { zoomBy } from './zoom.ts';
@@ -9,12 +9,15 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ['Space', 'Play or pause'],
   ['S', 'Split at the playhead'],
   ['[  or  ]', 'Trim start or end to the playhead'],
-  ['Delete', 'Delete the selected clip or caption'],
+  ['Delete', 'Delete the selection'],
+  ['D', 'Duplicate the selected clip or text'],
+  ['M', 'Mute the selected clip'],
   ['← or →', 'Move one frame'],
   ['Shift + ← or →', 'Move one second'],
   ['Alt + ← or →', 'Move the selected clip earlier or later'],
   ['Home or End', 'Go to the start or end'],
   ['C', 'Add a caption at the playhead'],
+  ['T', 'Add text at the playhead'],
   ['+  −  0', 'Zoom in, zoom out, fit the timeline'],
   ['Ctrl + Z', 'Undo'],
   ['Ctrl + Shift + Z', 'Redo'],
@@ -57,6 +60,9 @@ function handle(event: KeyboardEvent): boolean {
   switch (key.toLowerCase()) {
     case 's': split(); return true;
     case 'c': addCueAtPlayhead(); return true;
+    case 't': if (getLength()) addTitle(); return true;
+    case 'd': duplicateSelected(); return true;
+    case 'm': toggleMute(); return true;
   }
   return false;
 }

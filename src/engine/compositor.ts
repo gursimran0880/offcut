@@ -1,7 +1,7 @@
 import fontUrl from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url';
 import type { VideoSample } from 'mediabunny';
 import { cueAt, placeCues, spokenWord, type PlacedCue } from '../core/captions.ts';
-import { fadeAt, resolveLook, type Colour } from '../core/effects.ts';
+import { COOL, cssFilter, fadeAt, resolveLook, WARM, warmthStrength, type Colour } from '../core/effects.ts';
 import { arrangePicture, wrapText, type Size } from '../core/layout.ts';
 import { placeClips, type PlacedClip } from '../core/timeline.ts';
 import { titlePresence, titlesAt } from '../core/titles.ts';
@@ -19,9 +19,6 @@ const HIGHLIGHT = '#ffc266';
 const BACKDROP_SIZE = 90;
 
 const font = (weight: number, size: number) => `${weight} ${size}px "${FONT}", "Segoe UI", sans-serif`;
-
-const cssFilter = ({ brightness, contrast, saturation }: Colour) =>
-  `brightness(${1 + brightness / 200}) contrast(${1 + contrast / 200}) saturate(${1 + saturation / 100})`;
 
 const outputSizeWithin = ({ width, height }: Size, short: number): Size => {
   const scale = short / Math.min(width, height);
@@ -139,8 +136,8 @@ export class Compositor {
     if (warmth) {
       context.save();
       context.globalCompositeOperation = 'soft-light';
-      context.globalAlpha = Math.abs(warmth) / 160;
-      context.fillStyle = warmth > 0 ? '#ff9a2e' : '#2e8cff';
+      context.globalAlpha = warmthStrength(warmth);
+      context.fillStyle = warmth > 0 ? WARM : COOL;
       context.fillRect(0, 0, width, height);
       context.restore();
     }

@@ -2,18 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { placeCues, type PlacedCue } from '../core/captions.ts';
 import { formatBytes } from '../core/limits.ts';
 import { timecode } from '../core/time.ts';
-import type { CaptionPosition } from '../core/types.ts';
+import type { CaptionPosition, CaptionPreset } from '../core/types.ts';
 import {
-  addCueAtPlayhead, cancelCaptions, editCueText, finishEdit, generateCaptions, removeCue, seek, setCaptionStyle,
+  addCueAtPlayhead, cancelCaptions, downloadSubtitles, editCueText, finishEdit, generateCaptions, removeCue, seek, setCaptionStyle,
 } from '../state/actions.ts';
 import { useEditor, useProject, type CaptionJob } from '../state/store.ts';
 import { Captions, Plus, Trash } from './icons.tsx';
-import { Button, EmptyState, Field, IconButton, Segmented, Slider, Switch, Tabs, type SegmentedOption, type TabItem } from './kit/index.ts';
+import { Button, EmptyState, Field, IconButton, PresetGrid, PresetTile, Segmented, Slider, Switch, Tabs, type SegmentedOption, type TabItem } from './kit/index.ts';
 
 const POSITIONS: readonly SegmentedOption<CaptionPosition>[] = [
   { value: 'top', label: 'Top' },
   { value: 'middle', label: 'Middle' },
   { value: 'bottom', label: 'Bottom' },
+];
+
+const PRESETS: readonly [CaptionPreset, string][] = [
+  ['outline', 'Outline'],
+  ['box', 'Box'],
+  ['highlight', 'Word by word'],
 ];
 
 const VIEWS: readonly TabItem<'list' | 'style'>[] = [
@@ -73,11 +79,32 @@ function Style() {
   const style = useProject((p) => p.captionStyle);
   return (
     <div className="controls">
+      <PresetGrid label="Caption style">
+        {PRESETS.map(([preset, name]) => (
+          <PresetTile key={preset} name={name} selected={(style.preset ?? 'outline') === preset} onSelect={() => setCaptionStyle({ preset })}>
+            <span className="caption-sample" data-style={preset}>
+              <span>
+                Say <b>it</b>
+              </span>
+            </span>
+          </PresetTile>
+        ))}
+      </PresetGrid>
       <Switch label="Show in video" checked={style.visible} onChange={(visible) => setCaptionStyle({ visible })} />
       <Field label="Position" inline group>
         <Segmented label="Position" value={style.position} options={POSITIONS} onChange={(position) => setCaptionStyle({ position })} />
       </Field>
       <Slider label="Size" min={36} max={110} initial={64} value={style.size} onChange={(size) => setCaptionStyle({ size })} onCommit={finishEdit} />
+      <Field label="Subtitle file" hint="For YouTube and video players that show their own captions." inline group>
+        <div className="button-row">
+          <Button size="s" onClick={() => downloadSubtitles('srt')}>
+            SRT
+          </Button>
+          <Button size="s" onClick={() => downloadSubtitles('vtt')}>
+            VTT
+          </Button>
+        </div>
+      </Field>
     </div>
   );
 }

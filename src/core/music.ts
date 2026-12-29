@@ -2,7 +2,7 @@ import type { Segment } from './segments.ts';
 import type { Music } from './types.ts';
 
 /** The last timeline frame with music, given the track's length and the video's. */
-const musicEnd = (music: Music, frames: number, length: number) =>
+export const musicEnd = (music: Music, frames: number, length: number) =>
   music.loop ? length : Math.min(length, music.at + frames - music.in);
 
 /** The stretches of the track to play between two timeline frames. */

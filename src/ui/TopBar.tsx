@@ -2,6 +2,7 @@ import { finishEdit, redoEdit, setProjectField, undoEdit } from '../state/action
 import { useEditor, useProject } from '../state/store.ts';
 import { Check, Device, Export, Redo, Undo, Warning } from './icons.tsx';
 import { Button, IconButton } from './kit/index.ts';
+import { Logo } from './Logo.tsx';
 
 export function TopBar() {
   const name = useProject((p) => p.name);
@@ -11,8 +12,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="22" height="22" />
-        <span>Offcut</span>
+        <Logo size={26} />
       </div>
       <div className="history">
         <IconButton label="Undo" icon={Undo} shortcut="Ctrl + Z" disabled={!canUndo} onClick={undoEdit} />

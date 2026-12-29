@@ -3,7 +3,7 @@ import { timelineLength } from '../core/timeline.ts';
 import { startHistory, type History } from '../core/history.ts';
 import type { Project } from '../core/types.ts';
 
-export type Selection = { type: 'clip' | 'cue' | 'title'; id: string } | null;
+export type Selection = { type: 'clip' | 'cue' | 'title' | 'music'; id: string } | null;
 
 export interface Notice {
   id: number;
@@ -42,7 +42,7 @@ export interface EditorState {
   question: FileQuestion | null;
   notices: Notice[];
   dialog: 'export' | 'shortcuts' | null;
-  panel: 'media' | 'captions';
+  panel: 'media' | 'captions' | 'text' | 'audio' | 'filters';
 }
 
 export const emptyProject = (): Project => ({
