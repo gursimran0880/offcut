@@ -6,6 +6,7 @@
   transition: background-color var(--fast), color var(--fast);
 }
 .button:disabled, .icon-button:disabled { opacity: 0.38; cursor: default; }
+.button[data-variant='primary']:disabled { background: var(--glass-press); color: var(--text); }
 .button > svg { width: 16px; height: 16px; margin-left: -3px; }
 .button[data-size='s'] { height: var(--control-s); padding: 0 10px; font-size: var(--size-sm); }
 .button[data-size='l'] { height: 40px; padding: 0 20px; font-size: var(--size-lg); }

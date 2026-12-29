@@ -5,7 +5,7 @@ interface SelectProps<T extends string> {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
-  onChange(value: T): void;
+  onChange(value: NoInfer<T>): void;
   disabled?: boolean;
 }
 

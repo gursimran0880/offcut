@@ -11,7 +11,7 @@ interface TabsProps<T extends string> {
   label: string;
   value: T;
   items: readonly TabItem<T>[];
-  onChange(value: T): void;
+  onChange(value: NoInfer<T>): void;
   /** `rail` is the tall column of icons with labels. `line` is a row of words. */
   variant?: 'line' | 'rail';
   /** The id of the element with role="tabpanel" that these switch. */

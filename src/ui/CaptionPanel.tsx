@@ -8,7 +8,7 @@ import {
 } from '../state/actions.ts';
 import { useEditor, useProject, type CaptionJob } from '../state/store.ts';
 import { Captions, Plus, Trash } from './icons.tsx';
-import { Button, EmptyState, Field, IconButton, Segmented, Slider, Switch, Tabs, type SegmentedOption } from './kit/index.ts';
+import { Button, EmptyState, Field, IconButton, Segmented, Slider, Switch, Tabs, type SegmentedOption, type TabItem } from './kit/index.ts';
 
 const POSITIONS: readonly SegmentedOption<CaptionPosition>[] = [
   { value: 'top', label: 'Top' },
@@ -16,10 +16,10 @@ const POSITIONS: readonly SegmentedOption<CaptionPosition>[] = [
   { value: 'bottom', label: 'Bottom' },
 ];
 
-const VIEWS = [
+const VIEWS: readonly TabItem<'list' | 'style'>[] = [
   { value: 'list', label: 'List' },
   { value: 'style', label: 'Style' },
-] as const;
+];
 
 export function CaptionPanel() {
   const clips = useProject((p) => p.clips);

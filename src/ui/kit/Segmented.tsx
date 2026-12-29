@@ -12,7 +12,7 @@ interface SegmentedProps<T extends string> {
   label: string;
   value: T;
   options: readonly SegmentedOption<T>[];
-  onChange(value: T): void;
+  onChange(value: NoInfer<T>): void;
   /** Shows only the icons. Each label becomes its tooltip. */
   iconsOnly?: boolean;
   /** Fills the width of its container. */

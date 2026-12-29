@@ -8,7 +8,7 @@ import { removeOutput, startExport, type ExportJob } from '../engine/exportJob.t
 import { filesInUse, pause, previewCanvas } from '../state/actions.ts';
 import { freeSpace } from '../state/storage.ts';
 import { getProject, useEditor } from '../state/store.ts';
-import { Button, Dialog, DialogActions } from './kit/index.ts';
+import { Button, Details, Dialog, DialogActions } from './kit/index.ts';
 
 type State =
   | { step: 'ready' }
@@ -73,9 +73,15 @@ export function ExportDialog() {
       {state.step === 'done' ? (
         <>
           <p className="dialog-text">
-            Saved to your downloads as <strong>{state.name}</strong> ({formatBytes(state.size)}). {shortTime(frames)} of video took{' '}
-            {state.seconds.toFixed(1)} seconds.
+            Saved to your downloads as <strong>{state.name}</strong>.
           </p>
+          <Details
+            rows={[
+              ['File size', formatBytes(state.size)],
+              ['Video length', shortTime(frames)],
+              ['Time to export', `${state.seconds.toFixed(1)} seconds`],
+            ]}
+          />
           <DialogActions>
             <Button href={state.url} download={state.name}>
               Download again
@@ -135,11 +141,21 @@ function Frame() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
-    canvas.width = previewCanvas.width;
-    canvas.height = previewCanvas.height;
-    canvas.getContext('2d')!.drawImage(previewCanvas, 0, 0);
+    let retry = 0;
+    // Right after the page opens, the preview's worker may not have drawn yet.
+    const copy = () => {
+      canvas.width = previewCanvas.width;
+      canvas.height = previewCanvas.height;
+      const g = canvas.getContext('2d')!;
+      g.drawImage(previewCanvas, 0, 0);
+      const drawn = g.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data[3] !== 0;
+      canvas.hidden = !drawn;
+      if (!drawn) retry = window.setTimeout(copy, 100);
+    };
+    copy();
+    return () => clearTimeout(retry);
   }, []);
-  return <canvas ref={ref} className="export-frame" aria-hidden="true" />;
+  return <canvas ref={ref} className="export-frame" aria-hidden="true" hidden />;
 }
 
 function Progress({ frame, total, started }: { frame: number; total: number; started: number }) {
