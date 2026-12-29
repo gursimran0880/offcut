@@ -1,8 +1,13 @@
-import { setCueText, setCueTime, usedRanges, wordsToCues } from '../core/captions.ts';
+import { placeCues, setCueText, setCueTime, usedRanges, wordsToCues } from '../core/captions.ts';
 import { commit, redo, seal, undo, type History } from '../core/history.ts';
 import { checkFile } from '../core/limits.ts';
-import { clipAt, deleteClip, moveClip, splitAt, timelineLength, trimClip, type Edge } from '../core/timeline.ts';
-import { FPS, type CaptionStyle, type Clip, type CueWord, type MediaAsset, type Project } from '../core/types.ts';
+import {
+  changeClip, clipAt, deleteClip, duplicateClip, moveClip, sourceFrameAt, splitAt, timelineLength, trimClip,
+  type ClipSettings, type Edge,
+} from '../core/timeline.ts';
+import { placeTitle } from '../core/titles.ts';
+import { toSubtitles } from '../core/subtitles.ts';
+import { FPS, type CaptionStyle, type Clip, type CueWord, type MediaAsset, type Music, type Project, type Title } from '../core/types.ts';
 import { describeMedia, MediaError } from '../engine/media.ts';
 import { Player } from '../engine/player.ts';
 import type { AnalyseReply, AnalyseRequest } from '../workers/analyse.worker.ts';
@@ -21,7 +26,9 @@ let player: Player;
 const files = new Map<string, Blob>();
 
 export const filesInUse = (): [string, Blob][] => {
-  const used = new Set(getProject().clips.map((clip) => clip.assetId));
+  const { clips, music } = getProject();
+  const used = new Set(clips.map((clip) => clip.assetId));
+  if (music) used.add(music.assetId);
   return [...files].filter(([id]) => used.has(id));
 };
 
@@ -44,9 +51,10 @@ function apply(history: History<Project>) {
   set({ history });
   if (project === before) return;
   const { selection, playhead } = get();
-  const list = selection?.type === 'clip' ? project.clips : project.cues;
-  if (selection && !list.some((item) => item.id === selection.id)) set({ selection: null });
-  if (project.clips !== before.clips) player.pause();
+  const list = selection && { clip: project.clips, cue: project.cues, title: project.titles ?? [] }[selection.type];
+  if (list && !list.some((item) => item.id === selection!.id)) set({ selection: null });
+  // Sound is prepared ahead of time, so a change to it is only heard after a fresh start.
+  if (project.clips !== before.clips || project.music !== before.music) player.pause();
   player.setProject(project);
   if (playhead > timelineLength(project.clips)) seek(timelineLength(project.clips));
   persist(project);
@@ -67,7 +75,8 @@ function edit(change: (project: Project) => Project, tag?: string) {
   const before = getProject();
   const { sample, ...after } = change(before);
   // Compared field by field, because removing the sample mark makes a new object.
-  const changed = (Object.keys(after) as (keyof typeof after)[]).some((key) => after[key] !== before[key]);
+  const keys = [...Object.keys(before), ...Object.keys(after)].filter((key) => key !== 'sample');
+  const changed = (keys as (keyof typeof after)[]).some((key) => after[key] !== before[key]);
   if (changed) apply(commit(get().history, after, tag));
 }
 
@@ -96,7 +105,7 @@ export const trim = (id: string, edge: Edge, sourceFrame: number) =>
 export function trimToPlayhead(edge: Edge) {
   const hit = clipAt(getProject().clips, get().playhead);
   if (!hit) return;
-  trim(hit.clip.id, edge, hit.clip.in + get().playhead - hit.start);
+  trim(hit.clip.id, edge, Math.round(sourceFrameAt(hit.clip, get().playhead - hit.start)));
   finishEdit();
   if (edge === 'in') seek(hit.start);
 }
@@ -113,12 +122,65 @@ export function nudgeSelected(by: -1 | 1) {
 export function removeSelected() {
   const { selection } = get();
   if (selection?.type === 'clip') editClips((clips) => deleteClip(clips, selection.id));
+  else if (selection?.type === 'title') removeTitle(selection.id);
   else if (selection) removeCue(selection.id);
 }
+
+export function duplicateSelected() {
+  const { selection } = get();
+  const id = newId();
+  if (selection?.type === 'clip') editClips((clips) => duplicateClip(clips, selection.id, id));
+  else if (selection?.type === 'title') {
+    const title = getProject().titles?.find((t) => t.id === selection.id);
+    if (!title) return;
+    editTitles((titles) => [...titles, { ...title, id, from: title.to, to: title.to + title.to - title.from }]);
+  } else return;
+  set({ selection: { type: selection.type, id } });
+}
+
+/** Speed, volume, fades, colour and placement. A drag of one control is one undo step. */
+export const setClip = (id: string, change: ClipSettings) =>
+  editClips((clips) => changeClip(clips, id, change), `clip:${id}:${Object.keys(change)}`);
+
+// ---- Titles ----
+
+const editTitles = (change: (titles: Title[]) => Title[], tag?: string) =>
+  edit((project) => ({ ...project, titles: change(project.titles ?? []) }), tag);
+
+export function addTitle(preset: Partial<Omit<Title, 'id' | 'from' | 'to'>> = {}) {
+  const id = newId();
+  const from = Math.min(get().playhead, Math.max(0, getLength() - FPS));
+  const title: Title = { text: 'Your title', style: 'plain', size: 110, color: '#ffffff', x: 0.5, y: 0.5, ...preset, id, from, to: from + 3 * FPS };
+  editTitles((titles) => [...titles, title]);
+  set({ selection: { type: 'title', id } });
+}
+
+export const setTitle = (id: string, change: Partial<Omit<Title, 'id' | 'from' | 'to'>>) =>
+  editTitles((titles) => titles.map((t) => (t.id === id ? { ...t, ...change } : t)), `title:${id}:${Object.keys(change)}`);
+
+export const moveTitle = (id: string, part: 'move' | 'from' | 'to', frame: number) =>
+  editTitles((titles) => placeTitle(titles, id, part, frame), `title-time:${id}:${part}`);
+
+export const removeTitle = (id: string) => editTitles((titles) => titles.filter((title) => title.id !== id));
+
+// ---- Music ----
+
+export const setMusicTrack = (assetId: string, added?: MediaAsset) =>
+  edit((project) => ({
+    ...project,
+    assets: added ? { ...project.assets, [assetId]: added } : project.assets,
+    music: { volume: 0.6, duck: true, loop: true, fadeIn: 15, fadeOut: 60, ...project.music, assetId, at: 0, in: 0 },
+  }));
+
+export const setMusic = (change: Partial<Music>) =>
+  edit((project) => (project.music ? { ...project, music: { ...project.music, ...change } } : project), `music:${Object.keys(change)}`);
+
+export const removeMusic = () => edit(({ music: _, ...project }) => project);
 
 export function addToTimeline(assetId: string) {
   const asset = getProject().assets[assetId];
   if (!asset) return;
+  if (asset.kind === 'audio') return setMusicTrack(assetId);
   const id = newId();
   editClips((clips) => [...clips, { id, assetId, in: 0, out: asset.frames }]);
   set({ selection: { type: 'clip', id } });
@@ -132,6 +194,7 @@ export const removeAsset = (id: string) =>
       assets,
       clips: project.clips.filter((clip) => clip.assetId !== id),
       cues: project.cues.filter((cue) => cue.assetId !== id),
+      music: project.music?.assetId === id ? undefined : project.music,
     };
   });
 
@@ -155,13 +218,23 @@ export const removeCue = (id: string) =>
 export function addCueAtPlayhead() {
   const hit = clipAt(getProject().clips, get().playhead);
   if (!hit) return;
-  const start = (hit.clip.in + get().playhead - hit.start) / FPS;
+  const start = sourceFrameAt(hit.clip, get().playhead - hit.start) / FPS;
   const id = newId();
   edit((project) => ({
     ...project,
     cues: [...project.cues, { id, assetId: hit.clip.assetId, start, end: start + 2, text: 'New caption' }],
   }));
   set({ selection: { type: 'cue', id }, panel: 'captions' });
+}
+
+/** Saves the captions as a subtitle file for YouTube, players and other editors. */
+export function downloadSubtitles(format: 'srt' | 'vtt') {
+  const { clips, cues, name } = getProject();
+  const placed = placeCues(clips, cues);
+  if (!placed.length) return notify('There are no captions to save yet.');
+  const url = URL.createObjectURL(new Blob([toSubtitles(placed, format)], { type: 'text/plain' }));
+  Object.assign(document.createElement('a'), { href: url, download: `${name}.${format}` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 let captionWorker: Worker | null = null;
@@ -271,12 +344,18 @@ export async function importFiles(list: Iterable<File>) {
         set({ question: null });
         if (!add) continue;
       }
-      if (getProject().sample) {
+      if (getProject().sample && details.kind !== 'audio') {
         open(emptyProject());
         notify('Started a new project with your video. The sample is still under Media.');
       }
       const asset: MediaAsset = { id: newId(), name: file.name, ...details };
       useFile(asset, file);
+      if (asset.kind === 'audio') {
+        setMusicTrack(asset.id, asset);
+        void navigator.storage.persist?.();
+        void store(asset, file);
+        continue;
+      }
       const clip: Clip = { id: newId(), assetId: asset.id, in: 0, out: asset.frames };
       edit((project) => ({
         ...project,
@@ -315,6 +394,7 @@ export async function openSample() {
     assets: Object.fromEntries(Object.values(sample.assets).map((a) => [ids.get(a.id)!, { ...a, id: ids.get(a.id)! }])),
     clips: sample.clips.map((clip) => ({ ...clip, assetId: ids.get(clip.assetId)! })),
     cues: sample.cues.map((cue) => ({ ...cue, assetId: ids.get(cue.assetId)! })),
+    ...(sample.music && { music: { ...sample.music, assetId: ids.get(sample.music.assetId)! } }),
   };
   await Promise.all(
     Object.values(project.assets).map(async (asset) => {
@@ -360,6 +440,7 @@ export async function start() {
     for (const id of lost) delete saved.assets[id];
     saved.clips = saved.clips.filter((clip) => !lost.includes(clip.assetId));
     saved.cues = saved.cues.filter((cue) => !lost.includes(cue.assetId));
+    if (saved.music && lost.includes(saved.music.assetId)) delete saved.music;
   }
   open(saved);
 }

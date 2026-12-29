@@ -3,7 +3,7 @@ import { timelineLength } from '../core/timeline.ts';
 import { startHistory, type History } from '../core/history.ts';
 import type { Project } from '../core/types.ts';
 
-export type Selection = { type: 'clip' | 'cue'; id: string } | null;
+export type Selection = { type: 'clip' | 'cue' | 'title'; id: string } | null;
 
 export interface Notice {
   id: number;
