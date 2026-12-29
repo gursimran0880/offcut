@@ -7,7 +7,8 @@ import { defineConfig } from '@playwright/test';
  * server. The app suite uses the finished build, with the headers the real host sends.
  */
 const suite = process.env.SUITE === 'app' ? 'app' : 'engine';
-const url = suite === 'app' ? 'http://localhost:3003/' : 'http://localhost:3003/tests/harness/';
+const base = `http://localhost:${process.env.OFFCUT_PORT ?? 3003}`;
+const url = suite === 'app' ? `${base}/` : `${base}/tests/harness/`;
 
 export default defineConfig({
   testDir: `tests/e2e/${suite}`,
@@ -22,7 +23,7 @@ export default defineConfig({
   // On GitHub, failures also show as notes on the run, readable without opening the log.
   reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   use: {
-    baseURL: 'http://localhost:3003',
+    baseURL: base,
     // The installed browser, because bundled Chromium has no H.264 or AAC.
     channel: process.env.BROWSER_CHANNEL ?? 'chrome',
     viewport: { width: 1440, height: 900 },

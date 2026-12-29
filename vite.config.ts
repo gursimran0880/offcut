@@ -19,6 +19,9 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
+/** Another copy of the project can run beside this one with its own OFFCUT_PORT. */
+const port = Number(process.env.OFFCUT_PORT ?? 3003);
+
 const HOST_FILE_LIMIT = 25 * 1024 ** 2;
 
 /**
@@ -73,8 +76,8 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 3003, strictPort: true, headers: isolation, watch: { ignored: ['**/.tmp/**'] } },
-  preview: { port: 3003, strictPort: true, headers: productionHeaders },
+  server: { port, strictPort: true, headers: isolation, watch: { ignored: ['**/.tmp/**'] } },
+  preview: { port, strictPort: true, headers: productionHeaders },
   worker: { format: 'es' },
   // Workers import these late; naming them stops the dev server reloading mid-session.
   optimizeDeps: { include: ['mediabunny', '@mediabunny/aac-encoder', '@huggingface/transformers'] },
