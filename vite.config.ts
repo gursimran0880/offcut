@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -69,6 +70,16 @@ export default defineConfig({
         // Caption files are large, so they are fetched and kept only once someone asks for captions.
         globIgnores: ['**/caption.worker*', '**/ort-*', '**/transformers*'],
         maximumFileSizeToCacheInBytes: 3 << 20,
+        // While a new version is going live, the host can still answer with the old one, or with the home page for a
+        // file it does not have yet. A wrong answer would be kept for good, so refuse it and try again next visit.
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.map((entry) => ({
+              ...entry,
+              integrity: `sha256-${createHash('sha256').update(readFileSync(`dist/${entry.url}`)).digest('base64')}`,
+            })),
+          }),
+        ],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/(assets|sample)\//.test(url.pathname),
