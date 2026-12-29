@@ -20,8 +20,128 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>Offcut needs JavaScript, because it edits video on your own computer.</noscript>
-    <script type="module" src="/src/main.tsx"></script>
+    <div class="hero">
+      <img class="light" src="/src/landing/glow.webp" alt="" width="1800" height="1100" />
+      <header class="wrap top">
+        <a class="logo" href="/"><img src="/docs/brand/logo-colour-on-dark.svg" alt="Offcut" width="124" height="36" /></a>
+        <nav aria-label="On this page">
+          <a href="#captions">Captions</a>
+          <a href="#privacy">Privacy</a>
+          <a href="#questions">Questions</a>
+        </nav>
+        <a class="button light-button" href="/edit">Open the editor</a>
+      </header>
+      <section class="wrap intro">
+        <h1>Caption your video without uploading it</h1>
+        <p>Offcut is a free video editor that runs in your browser. Trim your clips, get captions written for you, and download an MP4.</p>
+        <div class="start">
+          <a class="button large" href="/edit">Open the editor</a>
+          <small>No account needed. Made for Chrome and Edge on a computer.</small>
+        </div>
+      </section>
+      <div class="wrap">
+        <img class="editor" src="/src/landing/editor.webp" width="2240" height="1400" alt="The Offcut editor, with captions on the left, a rocket launch in the preview and a timeline below" />
+      </div>
+    </div>
+
+    <main>
+      <section class="wrap" id="captions">
+        <div class="heading">
+          <h2>Fix a caption by typing</h2>
+          <p>Offcut listens to your clip and writes the captions. Pick a line below and change a word. The picture follows.</p>
+        </div>
+        <div class="demo">
+          <div class="list">
+            <h3>Captions</h3>
+            <button type="button" aria-pressed="false"><time>0:00</time><span>We choose to go to the moon</span></button>
+            <button type="button" aria-pressed="false"><time>0:02</time><span>in this decade and do the other things,</span></button>
+            <button type="button" aria-pressed="false"><time>0:04</time><span>not because they are easy,</span></button>
+            <button type="button" aria-pressed="true"><time>0:06</time><span>but because they are hard,</span></button>
+            <label for="line">Edit this line</label>
+            <input id="line" type="text" maxlength="60" value="but because they are hard," autocomplete="off" />
+          </div>
+          <div class="frame">
+            <img src="/src/landing/launch-1.webp" alt="" width="1280" height="720" loading="lazy" hidden />
+            <img src="/src/landing/launch-2.webp" alt="" width="1280" height="720" loading="lazy" hidden />
+            <img src="/src/landing/launch-3.webp" alt="" width="1280" height="720" loading="lazy" hidden />
+            <img src="/src/landing/launch-4.webp" alt="A drawn rocket lifting off at sunset" width="1280" height="720" loading="lazy" />
+            <p class="burned">but because they are hard,</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <div class="heading">
+          <h2>Split, trim and reorder on one timeline</h2>
+          <p>Drag the end of a clip to trim it. Any step can be undone, and your project is still there after a refresh.</p>
+        </div>
+        <img class="timeline" src="/src/landing/timeline.webp" width="2240" height="285" loading="lazy" alt="The Offcut timeline, with a captions track above three video clips" />
+      </section>
+
+      <section class="wrap split">
+        <div>
+          <h2>One edit, three shapes</h2>
+          <p>Switch between landscape, square and vertical, then export an MP4 at 720p or 1080p.</p>
+        </div>
+        <div class="shapes">
+          <figure class="landscape">
+            <div class="frame">
+              <img src="/src/landing/launch-4.webp" alt="" width="1280" height="720" loading="lazy" />
+              <p class="burned">but because they are hard,</p>
+            </div>
+            <figcaption>Landscape</figcaption>
+          </figure>
+          <figure class="square">
+            <div class="frame">
+              <img src="/src/landing/launch-4.webp" alt="" width="1280" height="720" loading="lazy" />
+              <p class="burned">but because they are hard,</p>
+            </div>
+            <figcaption>Square</figcaption>
+          </figure>
+          <figure class="vertical">
+            <div class="frame">
+              <img src="/src/landing/launch-4.webp" alt="" width="1280" height="720" loading="lazy" />
+              <p class="burned">but because they are hard,</p>
+            </div>
+            <figcaption>Vertical</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="wrap" id="privacy">
+        <div class="privacy">
+          <img class="light" src="/src/landing/glow.webp" alt="" width="1800" height="1100" loading="lazy" />
+          <h2>Your video stays on your computer</h2>
+          <p>Captioning a clip usually means sending it to a server. Offcut uses your own computer instead, so there is no upload to wait for. After the first visit it also opens offline. Captions need one download of about 60 MB.</p>
+        </div>
+      </section>
+
+      <section class="wrap split" id="questions">
+        <div>
+          <h2>Questions</h2>
+          <a class="button large" href="/edit">Open the editor</a>
+        </div>
+        <div>
+          <details open>
+            <summary>Is it really free?</summary>
+            <p>Yes. There is no account, no payment and no watermark on your video.</p>
+          </details>
+          <details>
+            <summary>Which browsers does it work in?</summary>
+            <p>Chrome and Edge on a computer. Firefox, Safari and phones have not been tested.</p>
+          </details>
+          <details>
+            <summary>What are its limits?</summary>
+            <p>It is built for short clips, and captions are in English only. Your project is kept in this browser, so clearing the browser’s data deletes it.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <img src="/docs/brand/logo-colour-on-dark.svg" alt="Offcut" width="103" height="30" />
+      <p>The sample speech is President John F. Kennedy at Rice University, 1962, in the public domain. Offcut’s own code is under the MIT License.</p>
+    </footer>
+    <script type="module" src="/src/landing/main.ts"></script>
   </body>
 </html>

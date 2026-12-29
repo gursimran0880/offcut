@@ -15,7 +15,7 @@ test('captions are recognised from real speech, on this device', async ({ page }
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 
-  await page.goto('/');
+  await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   expect([...outside]).toEqual([]);
 
@@ -34,7 +34,7 @@ test('captions are recognised from real speech, on this device', async ({ page }
 });
 
 test('long pauses do not lose, repeat or misplace captions', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByRole('button', { name: 'Start new' }).click();
