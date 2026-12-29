@@ -15,7 +15,7 @@ import { toSegments } from '../core/segments.ts';
 import { timelineLength } from '../core/timeline.ts';
 import { FPS, SAMPLE_RATE, type Project } from '../core/types.ts';
 import { outputSize, type Resolution } from '../core/layout.ts';
-import { renderAudio } from './audio.ts';
+import { renderMix } from './mix.ts';
 import { Compositor } from './compositor.ts';
 import { MediaError, MediaPool } from './media.ts';
 import { renderVideo } from './video.ts';
@@ -69,7 +69,7 @@ export async function exportMp4(options: ExportOptions): Promise<void> {
   output.addVideoTrack(video, { frameRate: FPS });
   output.addAudioTrack(audio);
 
-  const blocks = renderAudio(pool, segments, { rate: SAMPLE_RATE, channels: 2 });
+  const blocks = renderMix(pool, project);
   const frames = renderVideo(pool, segments);
   let audioEnd = 0;
 

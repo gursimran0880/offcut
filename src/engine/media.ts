@@ -11,8 +11,8 @@ import { FPS, type MediaAsset } from '../core/types.ts';
 
 export interface OpenMedia {
   input: Input;
-  video: InputVideoTrack;
-  videoSink: VideoSampleSink;
+  /** Null for music and other files with sound only. */
+  picture: { video: InputVideoTrack; videoSink: VideoSampleSink } | null;
   audio: InputAudioTrack | null;
   audioSink: AudioSampleSink | null;
   sampleRate: number;
@@ -23,15 +23,19 @@ export class MediaError extends Error {
   override name = 'MediaError';
 }
 
+export function needPicture({ picture }: OpenMedia) {
+  if (!picture) throw new MediaError('This file has no video in it.');
+  return picture;
+}
+
 export async function openMedia(file: Blob): Promise<OpenMedia> {
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
     if (!(await input.canRead())) {
-      throw new MediaError('This file is not a video format Offcut can read. Try an MP4, MOV or WebM.');
+      throw new MediaError('This file is not a format Offcut can read. Try an MP4, MOV or WebM video, or an MP3, M4A or WAV sound.');
     }
     const video = await input.getPrimaryVideoTrack();
-    if (!video) throw new MediaError('This file has no video in it.');
-    if (!(await video.canDecode())) {
+    if (video && !(await video.canDecode())) {
       const codec = (await video.getCodec()) ?? 'unknown';
       throw new MediaError(
         `This browser cannot decode the video in this file (${codec.toUpperCase()}). Convert it to H.264 MP4 and try again.`,
@@ -39,10 +43,10 @@ export async function openMedia(file: Blob): Promise<OpenMedia> {
     }
     const track = await input.getPrimaryAudioTrack();
     const audio = track && (await track.canDecode()) ? track : null;
+    if (!video && !audio) throw new MediaError('This file has no video or sound this browser can play.');
     return {
       input,
-      video,
-      videoSink: new VideoSampleSink(video),
+      picture: video && { video, videoSink: new VideoSampleSink(video) },
       audio,
       audioSink: audio && new AudioSampleSink(audio),
       sampleRate: audio ? await audio.getSampleRate() : 0,
@@ -56,14 +60,19 @@ export async function openMedia(file: Blob): Promise<OpenMedia> {
 export async function describeMedia(file: Blob): Promise<Omit<MediaAsset, 'id' | 'name'>> {
   const media = await openMedia(file);
   try {
-    const first = await media.videoSink.getSample(await media.video.getFirstTimestamp());
+    const framesIn = (seconds: number) => Math.max(1, Math.floor(seconds * FPS + 0.01));
+    if (!media.picture) {
+      const frames = framesIn(await media.audio!.computeDuration());
+      return { size: file.size, frames, width: 0, height: 0, hasAudio: true, kind: 'audio' };
+    }
+    const { video, videoSink } = media.picture;
+    const first = await videoSink.getSample(await video.getFirstTimestamp());
     if (!first) throw new MediaError('No picture could be read from this file.');
     const { displayWidth: width, displayHeight: height } = first;
     first.close();
-    const seconds = await media.video.computeDuration();
     return {
       size: file.size,
-      frames: Math.max(1, Math.floor(seconds * FPS + 0.01)),
+      frames: framesIn(await video.computeDuration()),
       width,
       height,
       hasAudio: media.audio !== null,

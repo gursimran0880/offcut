@@ -41,10 +41,14 @@ onmessage = async ({ data: { file, frames } }: MessageEvent<AnalyseRequest>) => 
   const peaks = await readPeaks(media, frames);
   reply({ type: 'peaks', peaks }, [peaks.buffer]);
 
+  if (!media.picture) {
+    media.input.dispose();
+    return reply({ type: 'done' });
+  }
   const step = Math.max(FPS, Math.ceil(frames / MAX_THUMBS));
   const times = Array.from({ length: Math.ceil(frames / step) }, (_, i) => (i * step + 0.5) / FPS);
   let index = 0;
-  for await (const sample of media.videoSink.samplesAtTimestamps(times)) {
+  for await (const sample of media.picture.videoSink.samplesAtTimestamps(times)) {
     if (sample) {
       const width = Math.round((THUMB_HEIGHT * sample.displayWidth) / sample.displayHeight);
       const canvas = new OffscreenCanvas(width, THUMB_HEIGHT);

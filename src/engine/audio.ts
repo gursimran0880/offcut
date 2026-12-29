@@ -1,8 +1,9 @@
 import type { AudioSample } from 'mediabunny';
-import type { Segment } from '../core/segments.ts';
+import { segmentLength, type Segment } from '../core/segments.ts';
 import { FPS } from '../core/types.ts';
 import type { MediaPool, OpenMedia } from './media.ts';
 import { resampleInto, resampleReach } from './resample.ts';
+import { Stretcher } from './stretch.ts';
 
 export interface AudioBlock {
   /** Position on the timeline, in output samples from frame zero. */
@@ -73,7 +74,7 @@ class SourceWindow {
   }
 }
 
-async function* renderSegment(
+export async function* renderSegment(
   media: OpenMedia,
   segment: Segment,
   rate: number,
@@ -81,42 +82,52 @@ async function* renderSegment(
   blockSize: number,
 ): AsyncGenerator<AudioBlock> {
   const perFrame = rate / FPS;
-  const total = Math.round((segment.out - segment.in) * perFrame);
+  const total = Math.round(segmentLength(segment) * perFrame);
+  const { speed = 1 } = segment;
+  const stretcher = speed === 1 ? null : new Stretcher(speed, channels);
   const timelineStart = Math.round(segment.at * perFrame);
   const from = media.sampleRate;
   const step = from / rate;
   const reach = resampleReach(from, rate);
   const origin = (segment.in / FPS) * from;
-  const windowStart = Math.floor(origin) - reach;
+  // Changing speed looks a little either side for the best place to join.
+  const lead = stretcher ? Stretcher.LEAD * step : 0;
+  const windowStart = Math.floor(origin - lead) - reach;
   const window = new SourceWindow(windowStart, channels);
   const samples = media.audioSink!.samples(
     windowStart / from,
-    segment.out / FPS + (reach + 1) / from,
+    segment.out / FPS + (reach + 1 + (stretcher ? Stretcher.TAIL * step : 0)) / from,
   );
+  /** Reads the source at the output rate, `at` samples after the segment's first. */
+  const read = async (at: number, count: number, keepFrom: number) => {
+    const position = origin + at * step;
+    while (!ended && window.end < position + count * step + reach) {
+      const next = await samples.next();
+      if (next.done) ended = true;
+      else {
+        window.push(next.value, from);
+        next.value.close();
+      }
+    }
+    const planes = Array.from({ length: channels }, (_, channel) => {
+      const plane = new Float32Array(count);
+      resampleInto(plane, window.view(channel), window.start, position, from, rate);
+      return plane;
+    });
+    window.dropBefore(origin + keepFrom * step - reach);
+    return planes;
+  };
   const fade = Math.min(Math.round(FADE_SECONDS * rate), total >> 1);
   let ended = false;
   try {
     for (let done = 0; done < total; done += blockSize) {
       const count = Math.min(blockSize, total - done);
-      const position = origin + done * step;
-      while (!ended && window.end < position + count * step + reach) {
-        const next = await samples.next();
-        if (next.done) ended = true;
-        else {
-          window.push(next.value, from);
-          next.value.close();
-        }
-      }
-      const out: Float32Array[] = [];
-      for (let channel = 0; channel < channels; channel++) {
-        const plane = new Float32Array(count);
-        resampleInto(plane, window.view(channel), window.start, position, from, rate);
+      const out = stretcher ? await stretcher.next(count, read) : await read(done, count, done + count);
+      for (const plane of out) {
         // A few milliseconds of fade where the material really changes stops cuts from clicking.
         for (let k = 0; k < fade - done && k < count; k++) plane[k]! *= (done + k) / fade;
         for (let k = Math.max(0, total - fade - done); k < count; k++) plane[k]! *= (total - 1 - done - k) / fade;
-        out.push(plane);
       }
-      window.dropBefore(position + count * step - reach);
       yield { start: timelineStart + done, channels: out };
     }
   } finally {
@@ -138,7 +149,7 @@ export async function* renderAudio(
       yield* renderSegment(media, segment, rate, channels, blockSize);
       continue;
     }
-    const total = Math.round((segment.out - segment.in) * perFrame);
+    const total = Math.round(segmentLength(segment) * perFrame);
     for (let done = 0; done < total; done += blockSize) {
       const count = Math.min(blockSize, total - done);
       yield {

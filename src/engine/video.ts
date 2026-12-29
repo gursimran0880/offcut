@@ -1,7 +1,7 @@
 import type { VideoSample } from 'mediabunny';
-import type { Segment } from '../core/segments.ts';
+import { segmentLength, type Segment } from '../core/segments.ts';
 import { FPS } from '../core/types.ts';
-import type { MediaPool, OpenMedia } from './media.ts';
+import { needPicture, type MediaPool, type OpenMedia } from './media.ts';
 
 export interface TimelineFrame {
   /** Timeline frame number. */
@@ -17,23 +17,24 @@ export interface TimelineFrame {
 export const sourceTime = (sourceFrame: number) => (sourceFrame + 0.5) / FPS;
 
 async function firstSample(media: OpenMedia) {
-  return media.videoSink.getSample(await media.video.getFirstTimestamp());
+  const { video, videoSink } = needPicture(media);
+  return videoSink.getSample(await video.getFirstTimestamp());
 }
 
 export async function frameAt(pool: MediaPool, segment: Segment, frame: number): Promise<VideoSample | null> {
   const media = await pool.get(segment.assetId);
-  const time = sourceTime(segment.in + frame - segment.at);
-  return (await media.videoSink.getSample(time)) ?? firstSample(media);
+  const time = sourceTime(segment.in + (frame - segment.at) * (segment.speed ?? 1));
+  return (await needPicture(media).videoSink.getSample(time)) ?? firstSample(media);
 }
 
 /** Decodes every timeline frame once, in order. Only a few pictures exist at any moment. */
 export async function* renderVideo(pool: MediaPool, segments: readonly Segment[]): AsyncGenerator<TimelineFrame> {
   for (const segment of segments) {
     const media = await pool.get(segment.assetId);
-    const length = segment.out - segment.in;
-    const times = Array.from({ length }, (_, i) => sourceTime(segment.in + i));
+    const { speed = 1 } = segment;
+    const times = Array.from({ length: segmentLength(segment) }, (_, i) => sourceTime(segment.in + i * speed));
     let i = 0;
-    for await (const sample of media.videoSink.samplesAtTimestamps(times)) {
+    for await (const sample of needPicture(media).videoSink.samplesAtTimestamps(times)) {
       yield { frame: segment.at + i++, sample: sample ?? (await firstSample(media)) };
     }
   }

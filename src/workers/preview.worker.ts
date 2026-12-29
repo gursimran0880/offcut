@@ -2,10 +2,10 @@
 import type { VideoSample } from 'mediabunny';
 import { toSegments } from '../core/segments.ts';
 import { timelineLength } from '../core/timeline.ts';
-import { SAMPLE_RATE, SAMPLES_PER_FRAME, type Project } from '../core/types.ts';
-import { renderAudio } from '../engine/audio.ts';
+import { SAMPLES_PER_FRAME, type Project } from '../core/types.ts';
 import { Compositor } from '../engine/compositor.ts';
 import { MediaPool } from '../engine/media.ts';
+import { renderMix } from '../engine/mix.ts';
 import { frameAt, renderVideo, type TimelineFrame } from '../engine/video.ts';
 
 export type PreviewRequest =
@@ -128,8 +128,7 @@ async function pumpVideo(current: Project, id: number, primed: () => void) {
 }
 
 async function pumpAudio(current: Project, id: number, primed: () => void) {
-  const segments = toSegments(current.clips, Math.floor(clock));
-  for await (const block of renderAudio(pool, segments, { rate: SAMPLE_RATE, channels: 2, blockFrames: 6 })) {
+  for await (const block of renderMix(pool, current, { from: Math.floor(clock), blockFrames: 6 })) {
     if (run !== id) return;
     const channels = block.channels as Float32Array<ArrayBuffer>[];
     reply({ type: 'audio', run: id, start: block.start, channels }, channels.map((c) => c.buffer));
