@@ -15,7 +15,7 @@ const shape = (w: number, h: number) => () => (
   </svg>
 );
 
-export const SHAPES: readonly SegmentedOption<Aspect>[] = [
+const SHAPES: readonly SegmentedOption<Aspect>[] = [
   { value: 'landscape', label: 'Landscape', hint: 'Landscape, 16:9', icon: shape(15, 9) },
   { value: 'square', label: 'Square', hint: 'Square, 1:1', icon: shape(11, 11) },
   { value: 'vertical', label: 'Vertical', hint: 'Vertical, 9:16', icon: shape(8, 14) },
