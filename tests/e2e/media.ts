@@ -42,6 +42,13 @@ export default async function setup() {
       codec: ['-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M', '-c:a', 'libopus'],
     }),
   ]);
+  // Steady tones, to hear whether pitch and loudness come out right.
+  const tone = mediaPath('tone.mp4');
+  if (!existsSync(tone)) {
+    await ffmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=6,volume=3', ...h264, tone]);
+  }
+  const music = mediaPath('music.wav');
+  if (!existsSync(music)) await ffmpeg(['-f', 'lavfi', '-i', 'sine=f=3000:r=44100:d=1.5,volume=3', music]);
   // Phones store upright video sideways, with a note to turn it.
   const turned = mediaPath('phone.mp4');
   if (!existsSync(turned)) await ffmpeg(['-display_rotation', '-90', '-i', mediaPath('a30.mp4'), '-c', 'copy', turned]);
