@@ -70,7 +70,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3003. There are no keys or accounts to set up.
+Then open http://localhost:3003, or http://localhost:3003/edit for the editor itself. There are no keys or accounts to set up.
 
 | Command | What it does |
 | --- | --- |
@@ -78,6 +78,8 @@ Then open http://localhost:3003. There are no keys or accounts to set up.
 | `npm run test:engine` | Exports real files in Chrome and measures them with FFmpeg |
 | `npm run test:app` | Builds the site, then tests it with the headers the real host sends |
 | `node tools/bench.ts` | Measures export speed, while `npm run dev` is running |
+
+The landing page is `index.html` with `src/landing/`. The editor is `edit.html`, served at `/edit`.
 
 The browser tests also use port 3003, so stop the dev server first.
 

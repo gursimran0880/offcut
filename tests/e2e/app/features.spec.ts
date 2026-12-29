@@ -12,7 +12,7 @@ async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  await page.goto('/');
+  await page.goto('/edit');
   await expect(page.locator('.app')).toHaveAttribute('data-ready', 'true');
   return errors;
 }

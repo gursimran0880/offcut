@@ -87,7 +87,7 @@ main > section { padding-top: var(--gap); }
 .list [aria-pressed='true'] time { color: #edbb6a; }
 .list label { margin: auto 12px 2px; padding-top: 18px; color: var(--dim); font-size: 14px; }
 .list input { height: 48px; margin: 0 12px; padding: 0 14px; border: 1px solid #63776b; border-radius: 12px; background: var(--ground); font-size: 16px; }
-.frame { position: relative; overflow: hidden; border-radius: 14px; background: #141733; }
+.frame { position: relative; overflow: hidden; border-radius: 14px; background: #14110f; }
 .frame img { width: 100%; height: 100%; object-fit: cover; }
 .demo .frame { flex: 999 1 520px; min-width: 0; aspect-ratio: 16 / 9; border-radius: 18px; }
 /* Drawn like a caption in an exported video. */
@@ -109,11 +109,13 @@ main > section { padding-top: var(--gap); }
 .shapes .frame { aspect-ratio: 16 / 9; }
 .shapes .square .frame { aspect-ratio: 1; }
 .shapes .vertical .frame { aspect-ratio: 9 / 16; }
-.shapes img { object-position: 41% 50%; }
+.shapes img { object-position: 49% 50%; }
 .shapes .burned { font-size: clamp(10px, 1.7vw, 22px); }
 .shapes .square .burned { font-size: clamp(9px, 1.5vw, 19px); }
 .shapes .vertical .burned { font-size: clamp(7px, 0.95vw, 13px); }
-.shapes figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; }
+.looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: clamp(10px, 2vw, 24px); }
+.looks img { border-radius: 14px; }
+:is(.shapes, .looks) figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; }
 .privacy {
   position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 22px;
   min-height: 460px; padding: clamp(28px, 5vw, 72px); border-radius: 28px;

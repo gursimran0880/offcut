@@ -63,13 +63,48 @@ try {
 
   await page.goto(`http://localhost:${process.env.OFFCUT_PORT ?? 3003}/edit`);
   await page.waitForSelector('[data-ready=true]');
-  await page.getByRole('tab', { name: 'Captions' }).click();
-  for (let i = 0; i < 7; i++) await page.keyboard.press('Shift+ArrowRight');
-  await page.waitForTimeout(1500);
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+  const goTo = async (second: number) => {
+    await page.keyboard.press('Home');
+    for (let i = 0; i < second; i++) await page.keyboard.press('Shift+ArrowRight');
+    // Long enough for the picture to settle and for any tooltip to go.
+    await page.mouse.move(720, 880);
+    await page.waitForTimeout(1200);
+  };
+  await page.waitForTimeout(2000);
+
+  // The engine's own filters on one frame, without a caption over them.
+  await page.getByRole('button', { name: 'Hide captions in the video' }).click();
+  await page.locator('.clip').first().click();
+  await tab('Filters');
+  for (const look of ['Glow', 'Forest', 'Mono', 'Cool']) {
+    await page.getByRole('button', { name: look, exact: true }).click();
+    await goTo(7);
+    await page.locator('.screen canvas').screenshot({ path: join(work, 'look.png') });
+    save(`look-${look.toLowerCase()}`, 82, ['-i', join(work, 'look.png')], 'scale=960:540');
+  }
+  await page.getByRole('button', { name: 'None', exact: true }).click();
+  await page.getByRole('button', { name: 'Show captions in the video' }).click();
+
+  // The whole editor with something on every track. The song is made up here and is never heard.
+  const song = join(work, 'music.wav');
+  execFileSync(ffmpeg as unknown as string, [
+    '-loglevel', 'error', '-f', 'lavfi', '-i', "aevalsrc='(0.15+0.5*exp(-5*mod(t,0.6)))*(0.6+0.4*sin(t/2))*sin(2*PI*220*t)':d=30", song,
+  ]);
+  await tab('Audio');
+  await page.getByLabel('Music file').setInputFiles(song);
+  await page.locator('.music-block').waitFor();
+  await page.keyboard.press('Home');
+  await tab('Text');
+  await page.getByRole('button', { name: 'Title', exact: true }).click();
+  await page.getByRole('textbox', { name: /^Text at/ }).fill('We choose the Moon');
+  await page.locator('.clip').first().click();
+  await tab('Captions');
+  await goTo(7);
   await page.screenshot({ path: join(work, 'editor.png') });
   await page.locator('.timeline').screenshot({ path: join(work, 'timeline.png') });
   save('editor', 84, ['-i', join(work, 'editor.png')], 'scale=2240:-2');
-  save('timeline', 84, ['-i', join(work, 'timeline.png')], 'crop=iw:iw*0.1275:0:0,scale=2240:-2');
+  save('timeline', 84, ['-i', join(work, 'timeline.png')], 'crop=iw:iw*0.181:0:0,scale=2240:-2');
 
   // One moment for each caption in the page's example.
   [0.8, 3, 5, 7.2].forEach((second, i) => save(`launch-${i + 1}`, 82, ['-ss', String(second), '-i', 'public/sample/launch.mp4']));
